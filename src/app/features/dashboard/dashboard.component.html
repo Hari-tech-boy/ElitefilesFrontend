@@ -1,0 +1,105 @@
+<div class="dashboard">
+  <!-- Header -->
+  <header class="dash-header">
+    <h1 class="dash-header__title">My Shares</h1>
+    <div class="dash-header__actions">
+      <a routerLink="/upload" class="dash-header__upload-btn">+ Upload</a>
+      <button class="dash-header__bell" [attr.data-count]="unread() > 0 ? unread() : null">
+        🔔
+      </button>
+      <button class="dash-header__logout" (click)="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- Daily usage -->
+  @if (usage(); as u) {
+    <div class="usage-card card">
+      @if (isPro()) {
+        <span class="usage-card__text">♾️ Unlimited shares</span>
+        <span class="badge badge--pro">PRO</span>
+      } @else {
+        <div class="usage-card__info">
+          <span class="usage-card__text">{{ u.daily_used }} of {{ u.daily_limit }} shares used today</span>
+          <div class="usage-card__bar">
+            <div class="usage-card__fill" [style.width.%]="(u.daily_used / u.daily_limit) * 100"></div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Active shares -->
+  <section class="section">
+    <h2 class="section__title">Active Shares</h2>
+    @if (shares().length === 0) {
+      <div class="empty-state card">
+        <span class="empty-state__icon">📂</span>
+        <p class="empty-state__text">No active shares — upload a document to get started</p>
+        <a routerLink="/upload" class="empty-state__link">Upload now →</a>
+      </div>
+    } @else {
+      <div class="shares-grid">
+        @for (share of shares(); track share.token) {
+          <div class="share-card card">
+            <div class="share-card__top">
+              <span class="share-card__name">{{ share.originalFilename || 'Document' }}</span>
+              <span class="badge" [class]="getStatusClass(share.status)">{{ share.status }}</span>
+            </div>
+            <div class="share-card__meta">
+              <span>👁 {{ share.viewCount }} views</span>
+              <span>⏱ {{ getRemainingTime(share.expiresAt) }}</span>
+            </div>
+            @if (share.status === 'ACTIVE' && isPro()) {
+              <app-button
+                variant="danger"
+                [loading]="revokingToken() === share.token"
+                (click)="onRevoke(share.token)"
+              >Revoke</app-button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Share history — PRO only -->
+  <section class="section">
+    <h2 class="section__title">Share History</h2>
+    @if (isPro()) {
+      @if (history().length === 0) {
+        <p class="section__empty">No share history yet</p>
+      } @else {
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Shared</th>
+                <th>Views</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of history(); track h.token) {
+                <tr>
+                  <td class="history-table__name">{{ h.originalFilename || 'Document' }}</td>
+                  <td>{{ h.createdAt | slice:0:10 }}</td>
+                  <td>{{ h.viewCount }}</td>
+                  <td><span class="badge" [class]="getStatusClass(h.status)">{{ h.status }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <div class="upgrade-banner card">
+        <div class="upgrade-banner__content">
+          <h3 class="upgrade-banner__title">Go Pro — ₹149/month</h3>
+          <p class="upgrade-banner__text">Unlimited shares · Custom passwords · View tracking</p>
+        </div>
+        <a routerLink="/pricing" class="upgrade-banner__btn">Upgrade →</a>
+      </div>
+    }
+  </section>
+</div>

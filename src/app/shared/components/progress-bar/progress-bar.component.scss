@@ -1,0 +1,33 @@
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  &__track {
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  &__fill {
+    height: 100%;
+    background: linear-gradient(90deg, #378ADD, #5BA3E8);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+
+    &--done {
+      background: linear-gradient(90deg, #1D9E75, #28C98F);
+    }
+  }
+
+  &__text {
+    font-size: 0.813rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}

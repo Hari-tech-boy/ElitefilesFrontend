@@ -1,0 +1,54 @@
+.register-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: linear-gradient(135deg, #0a1f33 0%, #0F2942 50%, #132e4a 100%);
+}
+
+.register-card {
+  width: 100%;
+  max-width: 420px;
+  animation: fadeIn 0.4s ease;
+
+  &__header { text-align: center; margin-bottom: 28px; }
+  &__logo { font-size: 1.75rem; font-weight: 800; margin-bottom: 8px; }
+  &__subtitle { color: var(--color-text-secondary); font-size: 0.938rem; }
+  &__form { display: flex; flex-direction: column; gap: 4px; }
+  &__footer {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+  }
+}
+
+.form-error-banner {
+  background: rgba(163, 45, 45, 0.15);
+  border: 1px solid rgba(163, 45, 45, 0.3);
+  color: #E05555;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  margin-bottom: 8px;
+}
+
+.strength-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 4px;
+
+  &__fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+}
+
+.strength-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+}

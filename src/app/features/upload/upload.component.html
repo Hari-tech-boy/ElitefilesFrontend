@@ -1,0 +1,95 @@
+<div class="upload-page">
+  <!-- Header -->
+  <header class="upload-header">
+    <h1 class="upload-header__logo">🔒 EliteFiles</h1>
+    <div class="upload-header__actions">
+      <a routerLink="/dashboard" class="upload-header__link">Dashboard</a>
+      @if (!isPro()) {
+        <a routerLink="/pricing" class="badge badge--pro">Go Pro</a>
+      }
+    </div>
+  </header>
+
+  <div class="upload-content">
+    @if (stage() === 'IDLE' || stage() === 'ERROR') {
+      <!-- Daily usage -->
+      @if (usage(); as u) {
+        <div class="usage-bar">
+          <span class="usage-bar__text">
+            @if (isPro()) { Unlimited shares } @else { {{ u.daily_used }} of {{ u.daily_limit }} free shares used today }
+          </span>
+          @if (!isPro()) {
+            <div class="usage-bar__track">
+              <div class="usage-bar__fill" [style.width.%]="(u.daily_used / u.daily_limit) * 100"></div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Drop zone -->
+      @if (!file()) {
+        <app-drag-drop-zone (fileSelected)="onFileSelected($event)" />
+      } @else {
+        <!-- File preview -->
+        <div class="file-preview card">
+          <div class="file-preview__info">
+            <span class="file-preview__icon">📄</span>
+            <div>
+              <p class="file-preview__name">{{ file()!.name }}</p>
+              <p class="file-preview__meta">{{ fileSize() }}</p>
+            </div>
+            @if (isImage()) {
+              <span class="badge badge--opened">Image → PDF</span>
+            }
+          </div>
+          <button class="file-preview__remove" (click)="removeFile()">✕</button>
+        </div>
+      }
+
+      <!-- Password section -->
+      <div class="config-section card">
+        <h3 class="config-section__title">Password</h3>
+        @if (isPro()) {
+          <div class="form-group">
+            <input class="form-input" type="text" placeholder="Set a custom password"
+              [ngModel]="password()" (ngModelChange)="password.set($event)" />
+          </div>
+        } @else {
+          <p class="config-section__note">🔐 A secure password will be auto-generated for you</p>
+        }
+      </div>
+
+      <!-- Expiry selector -->
+      <div class="config-section card">
+        <h3 class="config-section__title">Auto-delete after</h3>
+        <div class="expiry-options">
+          @for (opt of [10, 15, 30]; track opt) {
+            <button
+              class="expiry-btn"
+              [class.expiry-btn--active]="expiry() === opt"
+              (click)="onExpiryChange(opt)"
+            >{{ opt }} min</button>
+          }
+        </div>
+      </div>
+
+      <!-- Upload button -->
+      @if (stage() === 'ERROR') {
+        <div class="form-error-banner">Upload failed. Please try again.</div>
+      }
+      <app-button (click)="onUpload()" [disabled]="!file()">🚀 Protect and Share</app-button>
+
+    } @else {
+      <!-- Upload progress -->
+      <div class="progress-section card">
+        <div class="progress-section__status">
+          <span class="progress-section__icon">
+            @if (stage() === 'DONE') { ✅ } @else { ⏳ }
+          </span>
+          <span class="progress-section__text">{{ stageText() }}</span>
+        </div>
+        <app-progress-bar [progress]="progress()" />
+      </div>
+    }
+  </div>
+</div>

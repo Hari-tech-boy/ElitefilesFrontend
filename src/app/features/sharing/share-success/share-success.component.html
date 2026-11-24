@@ -1,0 +1,74 @@
+<div class="success-page">
+  <div class="success-content">
+    <div class="success-header">
+      <span class="success-header__icon">✅</span>
+      <h1 class="success-header__title">File Protected & Ready</h1>
+    </div>
+
+    <!-- Password box -->
+    <div class="password-box card">
+      <p class="password-box__label">⚠️ COPY AND SAVE THIS PASSWORD — shown only once</p>
+      @if (password()) {
+        <div class="password-box__value">
+          <code class="password-box__code">{{ password() }}</code>
+          <button class="copy-btn" (click)="copyToClipboard(password(), 'password')">
+            {{ copied() === 'password' ? '✓' : '📋' }}
+          </button>
+        </div>
+      } @else {
+        <p class="password-box__hint">Password hint: {{ result()?.passwordHint }}...</p>
+        <p class="password-box__note">Auto-generated password was sent with the share</p>
+      }
+    </div>
+
+    <!-- Share link -->
+    <div class="share-link card">
+      <p class="share-link__label">Share link</p>
+      <div class="share-link__value">
+        <code class="share-link__url">{{ shareUrl() }}</code>
+        <button class="copy-btn" (click)="copyToClipboard(shareUrl(), 'link')">
+          {{ copied() === 'link' ? '✓' : '📋' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- WhatsApp button -->
+    <a [href]="whatsappUrl()" target="_blank" rel="noopener" class="whatsapp-btn">
+      💬 Share via WhatsApp
+    </a>
+
+    <!-- Live countdown -->
+    @if (timeRemaining() > 0) {
+      <div class="live-section card">
+        <p class="live-section__label">File auto-deletes in</p>
+        <app-countdown-timer [secondsRemaining]="timeRemaining()" />
+      </div>
+    }
+
+    <!-- Live status -->
+    <div class="live-section card">
+      <p class="live-section__label">Status</p>
+      @if (status(); as s) {
+        @if (s.viewCount > 0) {
+          <p class="live-section__status live-section__status--opened">
+            📖 Opened · {{ s.viewCount }} {{ s.viewCount === 1 ? 'view' : 'views' }}
+          </p>
+        } @else {
+          <p class="live-section__status">🔒 Not opened yet</p>
+        }
+      } @else {
+        <p class="live-section__status">🔒 Waiting for recipient...</p>
+      }
+    </div>
+
+    <!-- Actions -->
+    <div class="success-actions">
+      @if (isPro()) {
+        <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
+          🗑 Delete this file now
+        </app-button>
+      }
+      <a routerLink="/upload" class="upload-another-btn">📤 Upload another</a>
+    </div>
+  </div>
+</div>

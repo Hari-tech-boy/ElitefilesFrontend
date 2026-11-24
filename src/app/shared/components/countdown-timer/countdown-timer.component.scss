@@ -1,0 +1,27 @@
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(55, 138, 221, 0.15);
+  color: var(--color-accent);
+  transition: all var(--transition-base);
+
+  &--danger {
+    background: rgba(163, 45, 45, 0.2);
+    color: #E05555;
+  }
+
+  &--critical {
+    animation: pulse 1.5s ease-in-out infinite;
+    background: rgba(163, 45, 45, 0.3);
+    color: #FF6B6B;
+  }
+
+  &__icon { font-size: 1.25rem; }
+  &__time { letter-spacing: 0.05em; }
+}

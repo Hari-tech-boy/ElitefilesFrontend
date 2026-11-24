@@ -1,0 +1,99 @@
+.plans-page {
+  min-height: 100vh;
+  padding: 24px 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.plans-header {
+  text-align: center;
+  margin-bottom: 32px;
+
+  &__back {
+    display: inline-block;
+    margin-bottom: 16px;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+  }
+  &__title { font-size: 1.75rem; font-weight: 800; margin-bottom: 8px; }
+  &__subtitle { color: var(--color-text-secondary); }
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+
+  @media (min-width: 560px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px;
+
+  &--pro {
+    border-color: rgba(239, 159, 39, 0.3);
+    background: linear-gradient(180deg, rgba(239,159,39,0.06) 0%, var(--color-surface) 100%);
+  }
+
+  &__badge {
+    position: absolute;
+    top: -10px; right: 16px;
+    background: linear-gradient(135deg, #EF9F27, #F0C040);
+    color: #0F2942;
+    font-size: 0.625rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  &__name { font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; }
+
+  &__price {
+    font-size: 2.5rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+
+    span { font-size: 0.938rem; font-weight: 400; color: var(--color-text-secondary); }
+  }
+
+  &__features {
+    list-style: none;
+    flex: 1;
+    margin-bottom: 24px;
+
+    li {
+      padding: 6px 0;
+      font-size: 0.875rem;
+      color: var(--color-text-secondary);
+    }
+  }
+}
+
+.plan-btn {
+  display: block;
+  text-align: center;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.938rem;
+  text-decoration: none;
+  transition: all var(--transition-fast);
+
+  &--ghost {
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    &:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  }
+
+  &--primary {
+    background: linear-gradient(135deg, #EF9F27, #F0C040);
+    color: #0F2942;
+    &:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,159,39,0.3); color: #0F2942; }
+  }
+}

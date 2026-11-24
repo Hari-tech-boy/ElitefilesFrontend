@@ -1,0 +1,97 @@
+.upload-page {
+  min-height: 100vh;
+  padding: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.upload-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 24px;
+
+  &__logo { font-size: 1.25rem; font-weight: 800; }
+  &__actions { display: flex; align-items: center; gap: 12px; }
+  &__link { font-size: 0.875rem; color: var(--color-text-secondary); }
+}
+
+.upload-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeIn 0.3s ease;
+}
+
+.usage-bar {
+  &__text { font-size: 0.813rem; color: var(--color-text-secondary); margin-bottom: 6px; display: block; }
+  &__track { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+  &__fill { height: 100%; background: var(--color-accent); border-radius: 2px; transition: width 0.3s; }
+}
+
+.file-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  &__info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+  &__icon { font-size: 2rem; }
+  &__name { font-weight: 600; font-size: 0.938rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__meta { font-size: 0.813rem; color: var(--color-text-secondary); }
+  &__remove {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    color: var(--color-text-secondary);
+    transition: all var(--transition-fast);
+    &:hover { background: rgba(163,45,45,0.2); color: #E05555; }
+  }
+}
+
+.config-section {
+  &__title { font-size: 0.938rem; font-weight: 600; margin-bottom: 12px; }
+  &__note { font-size: 0.875rem; color: var(--color-text-secondary); }
+}
+
+.expiry-options {
+  display: flex;
+  gap: 8px;
+}
+
+.expiry-btn {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--color-border);
+  transition: all var(--transition-fast);
+
+  &:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+  &--active {
+    background: rgba(55,138,221,0.15);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+}
+
+.progress-section {
+  text-align: center;
+  padding: 32px 24px;
+
+  &__status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
+  &__icon { font-size: 1.5rem; }
+  &__text { font-size: 1.125rem; font-weight: 600; }
+}
+
+.form-error-banner {
+  background: rgba(163,45,45,0.15);
+  border: 1px solid rgba(163,45,45,0.3);
+  color: #E05555;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}

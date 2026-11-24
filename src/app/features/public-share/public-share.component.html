@@ -1,0 +1,95 @@
+<div class="public-page" (contextmenu)="onContextMenu($event)">
+  <!-- Check fileExpired signal -->
+  @if (expiredEffect()) {}
+
+  @switch (viewState()) {
+    <!-- State 1: Password entry -->
+    @case ('PASSWORD') {
+      <div class="password-screen">
+        <div class="password-card card">
+          <div class="password-card__header">
+            <h1 class="password-card__logo">🔒 EliteFiles</h1>
+            <p class="password-card__subtitle">Enter password to view document</p>
+          </div>
+
+          <form (ngSubmit)="onSubmitPassword()" [class.animate-shake]="shakeError()">
+            @if (errorMessage()) {
+              <div class="form-error-banner">{{ errorMessage() }}</div>
+            }
+            <div class="form-group">
+              <input
+                class="form-input"
+                type="password"
+                placeholder="Enter password"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+                name="password"
+                autocomplete="off"
+                autofocus
+              />
+            </div>
+            <app-button type="submit" [loading]="loading()">View Document</app-button>
+          </form>
+        </div>
+      </div>
+    }
+
+    <!-- State 2: PDF Viewer -->
+    @case ('VIEWING') {
+      <div class="viewer-screen">
+        <!-- Countdown bar at top -->
+        @if (timeRemaining() > 0) {
+          <div class="viewer-countdown-bar">
+            <app-countdown-timer [secondsRemaining]="timeRemaining()" />
+            <span class="viewer-countdown-bar__text">This file auto-deletes when timer runs out</span>
+          </div>
+        }
+
+        <!-- PDF viewer with @defer -->
+        <div class="viewer-container" (contextmenu)="onContextMenu($event)">
+          @defer (on viewport) {
+            @if (pdfBlobUrl(); as url) {
+              @if (fileType() === 'IMAGE') {
+                <img
+                  [src]="url"
+                  class="viewer-image"
+                  alt="Shared Image"
+                  (contextmenu)="onContextMenu($event)"
+                />
+              } @else {
+                <div id="pdf-render-container" class="pdf-render-container"></div>
+              }
+            }
+          } @placeholder {
+            <div class="viewer-loading">
+              <div class="viewer-loading__spinner"></div>
+              <p>Loading document...</p>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- State 3: Expired -->
+    @case ('EXPIRED') {
+      <div class="message-screen">
+        <div class="message-card">
+          <span class="message-card__icon">🗑️</span>
+          <h2 class="message-card__title">This file has been permanently deleted</h2>
+          <p class="message-card__text">The document owner has protected this file with EliteFiles</p>
+        </div>
+      </div>
+    }
+
+    <!-- State 4: Invalid -->
+    @case ('INVALID') {
+      <div class="message-screen">
+        <div class="message-card">
+          <span class="message-card__icon">❌</span>
+          <h2 class="message-card__title">This link is no longer valid</h2>
+          <p class="message-card__text">The link may have expired or been revoked by the sender</p>
+        </div>
+      </div>
+    }
+  }
+</div>
