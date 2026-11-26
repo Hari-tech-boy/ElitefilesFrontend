@@ -1,29 +1,35 @@
 // ============================================================================
 // EliteFiles | Bootstrap — Application Entry Point
 // ============================================================================
+// Performance notes (26 Nov 2026):
+//  - pdf.js (~300 kB) is NOT imported here any more. Only the print shop's
+//    page needs it, so it loads it on demand (see public-share.component).
+//  - No @angular/animations: all motion is CSS + the browser's View
+//    Transitions API (withViewTransitions), which costs no JavaScript.
+// ============================================================================
 import { inject, provideAppInitializer } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { AuthService } from './app/core/services/auth.service';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideAnimations } from '@angular/platform-browser/animations';
+import { AuthService } from './app/core/services/auth.service';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { jwtInterceptor } from './app/core/interceptors/jwt.interceptor';
 import { errorInterceptor } from './app/core/interceptors/error.interceptor';
 
-import * as pdfjsLib from 'pdfjs-dist';
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
-
 bootstrapApplication(AppComponent, {
   providers: [
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // Smooth cross-fade between pages (browsers without support just swap
+      // pages instantly; styles.scss turns it off for "reduce motion" users)
+      withViewTransitions({ skipInitialTransition: true }),
+    ),
     provideHttpClient(
       withFetch(),
       withInterceptors([jwtInterceptor, errorInterceptor])
     ),
-    provideAnimations(),
     // Stay logged in after a page reload: before the first route loads, trade
     // the httpOnly refresh cookie for a new access token + user. Skipped on
     // the print shop's /share/:token page (no account, should open instantly).

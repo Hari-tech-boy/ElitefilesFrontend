@@ -9,6 +9,22 @@ import { environment } from '../../../environments/environment';
 import { SocketService } from '../../core/services/socket.service';
 import { formatClock } from '../../shared/utils/format-duration';
 
+/**
+ * What: loads pdf.js only when the print-shop page needs it (it is ~300 kB,
+ * so it is not part of the app's first download any more).
+ * The worker file is served by this app itself (copied from pdfjs-dist by
+ * angular.json), not from a CDN, so the version always matches and the shop's
+ * browser never contacts a third-party site. Loaded once, then cached.
+ */
+let pdfJsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
+function loadPdfJs() {
+  pdfJsPromise ??= import('pdfjs-dist').then(lib => {
+    lib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+    return lib;
+  });
+  return pdfJsPromise;
+}
+
 type ViewState =
   | 'PASSWORD_ENTRY'
   | 'LOADING'
@@ -316,6 +332,10 @@ export class PublicShareComponent implements OnInit {
   ngOnInit() {
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
 
+    // Start downloading the PDF reader now, while Ravi types the password,
+    // so the document appears faster after he presses View.
+    loadPdfJs().catch(() => {});
+
     // Listen for countdown expired via WebSocket
     const cleanup = this.socketService.onCountdownExpired(() => {
       this.viewState.set('EXPIRED');
@@ -396,7 +416,7 @@ export class PublicShareComponent implements OnInit {
     if (!this.pdfArrayBuffer) return;
 
     try {
-      const pdfjsLib = await import('pdfjs-dist');
+      const pdfjsLib = await loadPdfJs();
 
       const loadingTask = pdfjsLib.getDocument({
         data: this.pdfArrayBuffer,

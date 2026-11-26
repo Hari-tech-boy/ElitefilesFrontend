@@ -6,7 +6,7 @@
 //   /shares  — owner pages (login required): opened / deleted / revoked events
 // ============================================================================
 import { Injectable, Injector, inject, signal } from '@angular/core';
-import { io, Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { environment } from '../../../environments/environment';
 import { accessToken } from '../../state/auth/auth.state';
 
@@ -38,6 +38,14 @@ type OwnerEvent = 'FILE_OPENED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'RECONNECTE
 const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED'];
 const MAX_AUTH_RETRIES = 3;
 
+/**
+ * What: loads the socket.io client only when a live page first needs it.
+ * Why: it is ~45 kB and was part of every visitor's first download, even on
+ * pages with no live updates (login, register, pricing). Loaded once, cached.
+ */
+let ioPromise: Promise<typeof import('socket.io-client').io> | null = null;
+const loadIo = () => (ioPromise ??= import('socket.io-client').then(m => m.io));
+
 @Injectable({ providedIn: 'root' })
 export class SocketService {
   // Used lazily to reach AuthService (AuthService also uses this service, so
@@ -54,6 +62,13 @@ export class SocketService {
   private ownerSocket: Socket | null = null;
   private ownerUserId: number | string | null = null;
   private authRetries = 0;
+  // Because the library loads asynchronously, a connect/disconnect can happen
+  // while it is still downloading. Each connect gets a number; a later
+  // disconnect (or a newer connect) bumps it, and the stale one gives up.
+  private ownerGen = 0;
+  private ownerPendingUid: number | null = null;
+  private viewerGen = 0;
+  private viewerPending = false;
   private expiredCallbacks: (() => void)[] = [];
 
   // Page handlers live HERE, not on the socket, so they survive when the
@@ -71,10 +86,19 @@ export class SocketService {
    * page (re)joins after the share already ended.
    */
   connectViewer(token: string) {
-    if (this.viewerSocket) return;
+    if (this.viewerSocket || this.viewerPending) return;
     this.fileExpired.set(false);
     this.endReason.set(null);
+    this.viewerPending = true;
+    const gen = ++this.viewerGen;
+    loadIo().then(io => {
+      if (gen !== this.viewerGen) return; // page closed while loading
+      this.viewerPending = false;
+      this.openViewerSocket(io, token);
+    });
+  }
 
+  private openViewerSocket(io: typeof import('socket.io-client').io, token: string) {
     this.viewerSocket = io(`${environment.socketUrl}/viewer`, {
       transports: ['websocket']
     });
@@ -114,8 +138,18 @@ export class SocketService {
     const uid = userIdFromToken(accessToken());
     if (uid === null) return; // not logged in
     if (this.ownerSocket && this.ownerUserId === uid && this.ownerSocket.active) return;
+    if (this.ownerPendingUid === uid) return; // already loading for this user
     this.disconnectOwner(); // wrong user, or a dead socket
+    const gen = ++this.ownerGen;
+    this.ownerPendingUid = uid;
+    loadIo().then(io => {
+      if (gen !== this.ownerGen) return; // logged out / replaced while loading
+      this.ownerPendingUid = null;
+      this.openOwnerSocket(io, uid);
+    });
+  }
 
+  private openOwnerSocket(io: typeof import('socket.io-client').io, uid: number) {
     const socket = io(`${environment.socketUrl}/shares`, {
       auth: (cb) => cb({ token: accessToken() ?? '' }),
       transports: ['websocket']
@@ -189,12 +223,16 @@ export class SocketService {
   }
 
   disconnectViewer() {
+    this.viewerGen++;
+    this.viewerPending = false;
     this.viewerSocket?.disconnect();
     this.viewerSocket = null;
   }
 
   /** Closes the owner connection (page handlers stay registered). */
   disconnectOwner() {
+    this.ownerGen++;
+    this.ownerPendingUid = null;
     this.ownerSocket?.disconnect();
     this.ownerSocket = null;
     this.ownerUserId = null;
