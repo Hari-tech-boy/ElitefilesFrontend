@@ -37,14 +37,19 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     this.loadData();
 
-    // Connect owner socket
-    const u = this.user();
-    const at = accessToken();
-    if (u && at) {
-      this.socketService.connectOwner(u.userId, at);
-    }
+    // Live updates: when a print shop opens a file, or a share expires or is
+    // revoked, reload the lists so view counts and badges stay current.
+    if (accessToken()) this.socketService.connectOwner();
+    const refresh = () => {
+      this.shareService.getActiveShares().catch(() => {});
+      if (this.isPro()) this.shareService.getShareHistory().catch(() => {});
+    };
+    const offOpened = this.socketService.onFileOpened(refresh);
+    const offEnded = this.socketService.onShareEnded(refresh);
 
     this.destroyRef.onDestroy(() => {
+      offOpened();
+      offEnded();
       this.socketService.disconnectOwner();
     });
   }

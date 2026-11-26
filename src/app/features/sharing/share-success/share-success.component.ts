@@ -1,7 +1,7 @@
 import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ShareService } from '../../../core/services/share.service';
-import { SocketService } from '../../../core/services/socket.service';
+import { SocketService, ShareEndReason } from '../../../core/services/socket.service';
 import { authUser, accessToken } from '../../../state/auth/auth.state';
 import { takeLastShare } from '../../../state/upload/upload.state';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
@@ -36,18 +36,26 @@ export class ShareSuccessComponent implements OnInit {
   copied = signal<'password' | 'link' | null>(null);
 
   isPro = computed(() => this.user()?.Userplan?.toUpperCase() === 'PRO');
-  timeRemaining = this.socketService.timeRemaining;
+
+  // How the share ended: live event from /shares ('EXPIRED' | 'REVOKED'),
+  // or 'GONE' when it had already ended before this page loaded (404).
+  ended = signal<ShareEndReason | 'GONE' | null>(null);
+
+  // ── Owner countdown, worked out in the browser ─────────────────────────────
+  // The server only sends per-second ticks to the print shop's page AFTER the
+  // file is opened, so the owner page counts down on its own from the expiry
+  // time. `now` ticks every second; everything below follows it.
+  private now = signal(Date.now());
+  // Expiry as a timestamp: from the upload response, else from GET /status
+  private expiresAtMs = signal<number | null>(null);
+  timeRemaining = computed(() => {
+    const at = this.expiresAtMs();
+    return at === null ? 0 : Math.max(0, Math.floor((at - this.now()) / 1000));
+  });
 
   shareUrl = computed(() => {
     const r = this.result();
     return r?.shareUrl || `${location.origin}/share/${this.token()}`;
-  });
-
-  // Seconds left: from the upload response, else from GET /status (reload case)
-  private secondsLeft = computed(() => {
-    const r = this.result();
-    if (r?.expiresAt) return (new Date(r.expiresAt).getTime() - Date.now()) / 1000;
-    return this.status()?.remainingSeconds ?? null;
   });
 
   /**
@@ -62,8 +70,8 @@ export class ShareSuccessComponent implements OnInit {
     const lines = [`Here is my secure document: ${this.shareUrl()}`];
     const pw = this.password();
     if (pw) lines.push(`Password: ${pw}`);
-    const secs = this.secondsLeft();
-    if (secs !== null && secs > 0) lines.push(`Valid for ${formatDurationText(secs)}`);
+    const secs = this.timeRemaining();
+    if (secs > 0) lines.push(`Valid for ${formatDurationText(secs)}`);
     return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
   });
 
@@ -74,33 +82,63 @@ export class ShareSuccessComponent implements OnInit {
     // Take the just-created share (with its one-time password). Only works
     // right after an upload of THIS token; afterwards it is cleared everywhere.
     this.result.set(takeLastShare(tk));
+    const r = this.result();
+    if (r?.expiresAt) this.expiresAtMs.set(new Date(r.expiresAt).getTime());
 
-    // Connect owner socket for live updates
-    const u = this.user();
-    const at = accessToken();
-    if (u && at) {
-      this.socketService.connectOwner(u.userId, at);
-    }
+    // Local 1-second clock for the countdown box. When it reaches 0 and no
+    // "deleted" event has arrived (missed while offline, or not sent), ask the
+    // server once, a few seconds later; a 404 then shows the ended state.
+    let finalCheck: ReturnType<typeof setTimeout> | null = null;
+    const clock = setInterval(() => {
+      this.now.set(Date.now());
+      if (!finalCheck && !this.ended() && this.expiresAtMs() !== null && this.timeRemaining() === 0) {
+        finalCheck = setTimeout(() => this.loadStatus(tk), 3000);
+      }
+    }, 1000);
 
-    // Connect viewer socket for countdown
-    if (tk) {
-      this.socketService.connectViewer(tk);
-    }
+    // Live owner events (server checks our JWT on connect)
+    if (accessToken()) this.socketService.connectOwner();
+    const offOpened = this.socketService.onFileOpened(e => {
+      if (e.token !== tk) return;
+      // "Opened · 1 view" appears the moment the print shop opens it
+      this.status.update(s => (s ? { ...s, viewCount: e.viewCount, status: 'OPENED' } : s));
+      if (!this.status()) this.loadStatus(tk);
+    });
+    const offEnded = this.socketService.onShareEnded(e => {
+      if (e.token === tk) this.ended.set(e.reason);
+    });
+    // Back online after a drop: events sent meanwhile are lost, so re-check
+    const offReconnect = this.socketService.onOwnerReconnect(() => this.loadStatus(tk));
 
-    // Fetch status
+    // Fetch status (also gives the expiry after a reload)
     this.loadStatus(tk);
 
     this.destroyRef.onDestroy(() => {
-      this.socketService.disconnectViewer();
+      clearInterval(clock);
+      if (finalCheck) clearTimeout(finalCheck);
+      offOpened();
+      offEnded();
+      offReconnect();
     });
   }
 
+  /**
+   * What: loads the share's status (views, expiry) from GET /share/:token/status.
+   * After a reload this is also where the countdown gets its expiry time.
+   * A 404 means the share already ended (expired or revoked) before we got here.
+   */
   async loadStatus(token: string): Promise<void> {
     try {
       const s = await this.shareService.getShareStatus(token);
       this.status.set(s);
-    } catch {
-      // Status fetch failed — not critical
+      // Always prefer the server's "seconds left": the upload response gives an
+      // absolute time, which is wrong if the phone's clock is off.
+      if (typeof s.remainingSeconds === 'number') {
+        this.expiresAtMs.set(Date.now() + s.remainingSeconds * 1000);
+      }
+    } catch (err) {
+      if ((err as { status?: number })?.status === 404 && !this.ended()) this.ended.set('GONE');
+      // other errors: status is optional on this page
     }
   }
 

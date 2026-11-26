@@ -8,11 +8,13 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginDto, RegisterDto, AuthResponse, RefreshResponse, User } from '../models/user.model';
 import { setAuth, clearAuth, setAccessToken, setAuthUser } from '../../state/auth/auth.state';
+import { SocketService } from './socket.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private socketService = inject(SocketService);
   private api = environment.apiUrl;
 
   async login(dto: LoginDto): Promise<void> {
@@ -38,6 +40,11 @@ export class AuthService {
     } catch {
       // Continue logout even if API call fails
     }
+    // Close live connections first: the owner socket sits in this user's
+    // room, and the next person on this PC must never receive their events.
+    // (Also runs when a refresh fails — the jwt interceptor calls logout().)
+    this.socketService.disconnectOwner();
+    this.socketService.disconnectViewer();
     clearAuth();
     this.router.navigate(['/login']);
   }

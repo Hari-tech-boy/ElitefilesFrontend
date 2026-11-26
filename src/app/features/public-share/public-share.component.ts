@@ -110,8 +110,13 @@ type ViewState =
     @if (viewState() === 'EXPIRED') {
       <div class="expired-screen">
         <div class="expired-icon">🗑️</div>
-        <h2>File Permanently Deleted</h2>
-        <p>This document has been securely deleted and can no longer be accessed.</p>
+        @if (socketService.endReason() === 'REVOKED') {
+          <h2>The sender has deleted this file</h2>
+          <p>The owner removed this document before the timer ended. It can no longer be accessed.</p>
+        } @else {
+          <h2>File Permanently Deleted</h2>
+          <p>This document has been securely deleted and can no longer be accessed.</p>
+        }
         <p class="brand">Protected by EliteFiles 🛡️</p>
       </div>
     }
@@ -298,6 +303,8 @@ export class PublicShareComponent implements OnInit {
 
   token = '';
   enteredPassword = '';
+  // The exact (trimmed) password the server accepted; pdf.js decrypts with it
+  private openedWith = '';
   filename = signal<string>('Document');
   viewState = signal<ViewState>('PASSWORD_ENTRY');
   isLoading = signal(false);
@@ -321,7 +328,11 @@ export class PublicShareComponent implements OnInit {
   }
 
   async verifyAndLoad() {
-    if (!this.enteredPassword.trim()) return;
+    // Same trimmed password for the server check AND for pdf.js decryption.
+    // (WhatsApp copy-paste often adds a space; the server trims too.)
+    const password = this.enteredPassword.trim();
+    if (!password) return;
+    this.openedWith = password;
 
     this.isLoading.set(true);
     this.viewState.set('LOADING');
@@ -332,7 +343,7 @@ export class PublicShareComponent implements OnInit {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: this.enteredPassword })
+          body: JSON.stringify({ password })
         }
       );
 
@@ -389,7 +400,7 @@ export class PublicShareComponent implements OnInit {
 
       const loadingTask = pdfjsLib.getDocument({
         data: this.pdfArrayBuffer,
-        password: this.enteredPassword
+        password: this.openedWith
       });
 
       const pdf = await loadingTask.promise;

@@ -1,23 +1,85 @@
-import { Injectable, signal } from '@angular/core';
+// ============================================================================
+// EliteFiles | Socket Service — live events from the server
+// ============================================================================
+// Two connections:
+//   /viewer  — print shop page (no login): countdown ticks + "file deleted"
+//   /shares  — owner pages (login required): opened / deleted / revoked events
+// ============================================================================
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
 import { environment } from '../../../environments/environment';
+import { accessToken } from '../../state/auth/auth.state';
+
+export type ShareEndReason = 'EXPIRED' | 'REVOKED';
+
+export interface FileOpenedEvent { token: string; viewCount: number; openedAt: string; }
+export interface ShareEndedEvent { token: string; reason: ShareEndReason; }
+
+/**
+ * What: reads the userId out of the access token (the middle part of a JWT is
+ * plain base64 JSON). Only used to know WHICH user the socket belongs to; the
+ * server still verifies the token itself.
+ * Why the token and not authUser(): the server puts the socket in the room of
+ * the token's userId, so this is exactly the id that matters. (authUser() from
+ * the login response has `id`, while the frontend User type says `userId`.)
+ */
+function userIdFromToken(token: string | null): number | null {
+  if (!token) return null;
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=')));
+    return typeof payload.userId === 'number' ? payload.userId : null;
+  } catch {
+    return null;
+  }
+}
+
+type OwnerEvent = 'FILE_OPENED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'RECONNECTED';
+const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED'];
+const MAX_AUTH_RETRIES = 3;
 
 @Injectable({ providedIn: 'root' })
 export class SocketService {
+  // Used lazily to reach AuthService (AuthService also uses this service, so
+  // injecting it directly would be a circular dependency)
+  private injector = inject(Injector);
+
+  // ── Print shop (viewer) state ──────────────────────────────────────────────
   timeRemaining = signal<number>(0);
   fileExpired = signal<boolean>(false);
+  // Why the file is gone: 'REVOKED' = the sender deleted it, 'EXPIRED' = timer
+  endReason = signal<ShareEndReason | null>(null);
 
   private viewerSocket: Socket | null = null;
   private ownerSocket: Socket | null = null;
+  private ownerUserId: number | string | null = null;
+  private authRetries = 0;
   private expiredCallbacks: (() => void)[] = [];
 
+  // Page handlers live HERE, not on the socket, so they survive when the
+  // socket is rebuilt (new login, refused reconnect) and can be registered
+  // before the socket exists.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private ownerHandlers = new Map<OwnerEvent, Set<(data: any) => void>>(
+    (['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'RECONNECTED'] as OwnerEvent[]).map(e => [e, new Set()])
+  );
+
+  /**
+   * What: print shop page joins the countdown room for one share.
+   * The server sends COUNTDOWN_TICK every second after the file is opened,
+   * and COUNTDOWN_EXPIRED when the timer ends, the owner revokes it, or the
+   * page (re)joins after the share already ended.
+   */
   connectViewer(token: string) {
-    if (this.viewerSocket?.connected) return;
+    if (this.viewerSocket) return;
+    this.fileExpired.set(false);
+    this.endReason.set(null);
 
     this.viewerSocket = io(`${environment.socketUrl}/viewer`, {
       transports: ['websocket']
     });
 
+    // Re-sent on every reconnect, so a shop that lost Wi-Fi learns the state
     this.viewerSocket.on('connect', () => {
       this.viewerSocket!.emit('JOIN_VIEWER_ROOM', token);
     });
@@ -26,33 +88,97 @@ export class SocketService {
       this.timeRemaining.set(data.secondsRemaining);
     });
 
-    this.viewerSocket.on('COUNTDOWN_EXPIRED', () => {
+    this.viewerSocket.on('COUNTDOWN_EXPIRED', (data?: { reason?: ShareEndReason }) => {
+      if (this.fileExpired()) return; // already handled (events can arrive twice)
+      this.endReason.set(data?.reason === 'REVOKED' ? 'REVOKED' : 'EXPIRED');
       this.fileExpired.set(true);
+      this.timeRemaining.set(0);
       this.expiredCallbacks.forEach(cb => cb());
     });
   }
 
-  connectOwner(userId: string | number, token: string) {
-    if (this.ownerSocket?.connected) return;
+  /**
+   * What: owner pages (dashboard, share-success) connect to /shares.
+   * - The server checks the JWT before accepting and puts the socket in the
+   *   owner's own room. `auth` is a function, so every (re)connect sends the
+   *   CURRENT access token.
+   * - If a reconnect is refused because the 15-minute token expired (phone
+   *   slept, Wi-Fi dropped, server restarted), we refresh the token once and
+   *   try again (max 3 times). Socket.io does not retry this on its own.
+   * - The socket belongs to one user. If someone else is logged in now, the
+   *   old socket is closed and a new one is opened, so user B never sits in
+   *   user A's room.
+   * Arguments are ignored (kept so older callers still compile).
+   */
+  connectOwner(_userId?: string | number, _token?: string) {
+    const uid = userIdFromToken(accessToken());
+    if (uid === null) return; // not logged in
+    if (this.ownerSocket && this.ownerUserId === uid && this.ownerSocket.active) return;
+    this.disconnectOwner(); // wrong user, or a dead socket
 
-    this.ownerSocket = io(`${environment.socketUrl}/shares`, {
-      auth: { token },
+    const socket = io(`${environment.socketUrl}/shares`, {
+      auth: (cb) => cb({ token: accessToken() ?? '' }),
       transports: ['websocket']
     });
+    this.ownerSocket = socket;
+    this.ownerUserId = uid;
+    this.authRetries = 0;
 
-    this.ownerSocket.on('connect', () => {
-      this.ownerSocket!.emit('JOIN_OWNER_ROOM', userId.toString());
+    // Forward server events to whatever page handlers are registered now
+    for (const ev of OWNER_SERVER_EVENTS) {
+      socket.on(ev, (data: unknown) => this.ownerHandlers.get(ev)!.forEach(h => h(data)));
+    }
+
+    let connectedBefore = false;
+    socket.on('connect', () => {
+      this.authRetries = 0;
+      // After a reconnect, pages re-check state they may have missed offline
+      if (connectedBefore) this.ownerHandlers.get('RECONNECTED')!.forEach(h => h(undefined));
+      connectedBefore = true;
+    });
+
+    socket.on('connect_error', (err: Error) => {
+      if (err.message !== 'UNAUTHORIZED' || this.authRetries >= MAX_AUTH_RETRIES) return;
+      this.authRetries++;
+      import('./auth.service')
+        .then(m => this.injector.get(m.AuthService).refreshToken())
+        .then(() => { if (this.ownerSocket === socket) socket.connect(); })
+        .catch(() => { /* refresh failed: the HTTP side will send the user to login */ });
     });
   }
 
-  onFileOpened(callback: (data: any) => void) {
-    this.ownerSocket?.on('FILE_OPENED', callback);
-    return () => this.ownerSocket?.off('FILE_OPENED', callback);
+  /** Register a handler; returns a function that removes it. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private addOwnerHandler(ev: OwnerEvent, handler: (data: any) => void): () => void {
+    this.ownerHandlers.get(ev)!.add(handler);
+    return () => { this.ownerHandlers.get(ev)!.delete(handler); };
   }
 
+  onFileOpened(callback: (data: FileOpenedEvent) => void) {
+    return this.addOwnerHandler('FILE_OPENED', callback);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onFileDeleted(callback: (data: any) => void) {
-    this.ownerSocket?.on('FILE_DELETED', callback);
-    return () => this.ownerSocket?.off('FILE_DELETED', callback);
+    return this.addOwnerHandler('FILE_DELETED', callback);
+  }
+
+  /** Runs after the owner socket reconnects (not on the first connect). */
+  onOwnerReconnect(callback: () => void) {
+    return this.addOwnerHandler('RECONNECTED', callback);
+  }
+
+  /**
+   * What: one callback for "this share is over", whether it expired or the
+   * owner revoked it (FILE_DELETED carries the reason; SHARE_REVOKED is sent
+   * by the revoke endpoint too). The callback may run twice for a revoke.
+   */
+  onShareEnded(callback: (data: ShareEndedEvent) => void) {
+    const offDeleted = this.addOwnerHandler('FILE_DELETED', (d: { token: string; reason?: ShareEndReason }) =>
+      callback({ token: d.token, reason: d.reason === 'REVOKED' ? 'REVOKED' : 'EXPIRED' }));
+    const offRevoked = this.addOwnerHandler('SHARE_REVOKED', (d: { token: string }) =>
+      callback({ token: d.token, reason: 'REVOKED' }));
+    return () => { offDeleted(); offRevoked(); };
   }
 
   onCountdownExpired(callback: () => void) {
@@ -67,8 +193,10 @@ export class SocketService {
     this.viewerSocket = null;
   }
 
+  /** Closes the owner connection (page handlers stay registered). */
   disconnectOwner() {
     this.ownerSocket?.disconnect();
     this.ownerSocket = null;
+    this.ownerUserId = null;
   }
 }

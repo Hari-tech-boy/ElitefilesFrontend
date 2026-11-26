@@ -43,18 +43,24 @@
       💬 Share via WhatsApp
     </a>
 
-    <!-- Live countdown -->
-    @if (timeRemaining() > 0) {
+    <!-- Live countdown (counted in the browser from the expiry time) -->
+    @if (!ended() && timeRemaining() > 0) {
       <div class="live-section card">
         <p class="live-section__label">File auto-deletes in</p>
         <app-countdown-timer [secondsRemaining]="timeRemaining()" />
       </div>
     }
 
-    <!-- Live status -->
+    <!-- Live status (updates from /shares socket events) -->
     <div class="live-section card">
       <p class="live-section__label">Status</p>
-      @if (status(); as s) {
+      @if (ended() === 'REVOKED') {
+        <p class="live-section__status">🗑 You deleted this file. The link no longer works.</p>
+      } @else if (ended() === 'EXPIRED') {
+        <p class="live-section__status">⏱ Time is up. The file has been permanently deleted.</p>
+      } @else if (ended() === 'GONE') {
+        <p class="live-section__status">This share has ended. The file has been deleted.</p>
+      } @else if (status(); as s) {
         @if (s.viewCount > 0) {
           <p class="live-section__status live-section__status--opened">
             📖 Opened · {{ s.viewCount }} {{ s.viewCount === 1 ? 'view' : 'views' }}
@@ -70,9 +76,11 @@
     <!-- Actions -->
     <div class="success-actions">
       <!-- Everyone can kill the link early (sent to the wrong number, etc.) -->
-      <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
-        🗑 Delete this file now
-      </app-button>
+      @if (!ended()) {
+        <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
+          🗑 Delete this file now
+        </app-button>
+      }
       <a routerLink="/upload" class="upload-another-btn">📤 Upload another</a>
     </div>
   </div>
