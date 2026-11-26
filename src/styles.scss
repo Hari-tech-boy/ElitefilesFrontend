@@ -96,7 +96,8 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  scroll-behavior: smooth;
+  // No global `scroll-behavior: smooth`: it turned the router's "start the
+  // new page at the top" into a slow glide on every navigation.
 }
 
 body {

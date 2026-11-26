@@ -1,20 +1,35 @@
+// ============================================================================
+// EliteFiles | Dashboard — the owner's home screen
+// ============================================================================
+// What: stats (shared today, active now, total views, plan), the list of live
+//       share links with a countdown ring each, and share history (PRO) or an
+//       upgrade banner (FREE).
+// How: data comes from the share state signals (filled by ShareService). A
+//      1-second "now" signal drives every countdown ring, and the /shares
+//      socket reloads the lists when a shop opens a file or a share ends.
+// The app header (layout/header) handles navigation and logout, so this page
+// no longer draws its own header.
+// ============================================================================
 import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
 import { ShareService } from '../../core/services/share.service';
 import { SocketService } from '../../core/services/socket.service';
 import { AuthService } from '../../core/services/auth.service';
 import { authUser, accessToken } from '../../state/auth/auth.state';
 import { activeShares, shareHistory, dailyUsage } from '../../state/share/share.state';
 import { unreadCount } from '../../state/notifications/notifications.state';
-import { SlicePipe } from '@angular/common';
+import { Share } from '../../core/models/share.model';
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
+import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
 import { showToast } from '../../shared/components/toast/toast.component';
 import { formatDurationText } from '../../shared/utils/format-duration';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, ButtonComponent, SlicePipe],
+  imports: [RouterLink, DatePipe, ButtonComponent, CountdownRingComponent, Shield3dComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -34,8 +49,46 @@ export class DashboardComponent implements OnInit {
   isPro = computed(() => this.user()?.Userplan?.toUpperCase() === 'PRO');
   revokingToken = signal<string | null>(null);
 
+  // ── UI-only state ─────────────────────────────────────────────────────────
+  // True while loadData() runs, so the page shows grey shimmer placeholders.
+  loading = signal(false);
+  // true after the first load finished: skeletons only show on the very first
+  // load, so revisits (or a user with no shares) never flash placeholders
+  loaded = signal(false);
+
+  // Current time, updated every second. Every countdown ring reads it, so
+  // all rings tick together from one timer (cheaper than one timer each).
+  now = signal(Date.now());
+
+  // "Priya" from "Priya Sharma", for the friendly subtitle.
+  firstName = computed(() => this.user()?.name?.trim().split(/\s+/)[0] ?? '');
+
+  // Stat card: how many share links are live right now.
+  activeCount = computed(() => this.shares().length);
+
+  // Stat card: views added up across all live links.
+  totalViews = computed(() =>
+    this.shares().reduce((sum, s) => sum + (s.viewCount || 0), 0),
+  );
+
+  // Stat card: how full today's FREE quota is (0–100 %), for the tiny bar.
+  usagePercent = computed(() => {
+    const u = this.usage();
+    if (!u || !u.daily_limit) return 0;
+    return Math.min(100, Math.round((u.daily_used / u.daily_limit) * 100));
+  });
+
+  // Skeletons only when we have nothing to show yet (first visit). When
+  // coming back to the page, the old numbers stay visible while refreshing.
+  showStatsSkeleton = computed(() => this.loading() && !this.loaded() && !this.usage());
+  showSharesSkeleton = computed(() => this.loading() && !this.loaded() && this.shares().length === 0);
+
+  // Starts data loading, the 1-second clock and the live socket updates.
   ngOnInit(): void {
     this.loadData();
+
+    // One shared ticker for the countdown rings; stopped when we leave the page.
+    const tick = setInterval(() => this.now.set(Date.now()), 1000);
 
     // Live updates: when a print shop opens a file, or a share expires or is
     // revoked, reload the lists so view counts and badges stay current.
@@ -48,23 +101,32 @@ export class DashboardComponent implements OnInit {
     const offEnded = this.socketService.onShareEnded(refresh);
 
     this.destroyRef.onDestroy(() => {
+      clearInterval(tick);
       offOpened();
       offEnded();
       this.socketService.disconnectOwner();
     });
   }
 
+  // Loads active shares + today's usage (and history for PRO users).
   async loadData(): Promise<void> {
-    await Promise.all([
-      this.shareService.getActiveShares().catch(() => {}),
-      this.shareService.getDailyUsage().catch(() => {}),
-    ]);
+    this.loading.set(true);
+    try {
+      await Promise.all([
+        this.shareService.getActiveShares().catch(() => {}),
+        this.shareService.getDailyUsage().catch(() => {}),
+      ]);
 
-    if (this.isPro()) {
-      this.shareService.getShareHistory().catch(() => {});
+      if (this.isPro()) {
+        this.shareService.getShareHistory().catch(() => {});
+      }
+    } finally {
+      this.loading.set(false);
+      this.loaded.set(true);
     }
   }
 
+  // Kills a link early (FREE and PRO). Asks first because it cannot be undone.
   async onRevoke(token: string): Promise<void> {
     if (!confirm('Delete this file now? This cannot be undone.')) return;
     this.revokingToken.set(token);
@@ -78,6 +140,64 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  // Copies the public share link (no password in it) so the owner can paste
+  // it into WhatsApp again. Falls back to a hidden textarea on old browsers.
+  async copyLink(token: string): Promise<void> {
+    const url = `${location.origin}/share/${token}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast('Link copied', 'success');
+    } catch {
+      showToast('Could not copy the link', 'error');
+    }
+  }
+
+  // Seconds left on a share, using the ticking "now" signal (never below 0).
+  secondsLeft(expiresAt: string): number {
+    return Math.max(0, Math.floor((new Date(expiresAt).getTime() - this.now()) / 1000));
+  }
+
+  // Full length of a share in seconds, so the ring knows how full to be.
+  // 0 means "unknown" and the ring simply stays full.
+  totalSeconds(share: Share): number {
+    return share.expiryMinutes > 0 ? share.expiryMinutes * 60 : 0;
+  }
+
+  // "1 view" / "3 views"
+  viewsLabel(count: number): string {
+    const n = count || 0;
+    return `${n} ${n === 1 ? 'view' : 'views'}`;
+  }
+
+  // Short file-type tag shown on the file icon: "PDF", "JPG", "PNG"…
+  fileExt(name: string | undefined): string {
+    const m = /\.([a-z0-9]{2,4})$/i.exec(name || '');
+    return m ? m[1].toUpperCase() : 'PDF';
+  }
+
+  // Friendly words for the status badge (the colour comes from getStatusClass).
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'ACTIVE': return 'Live';
+      case 'OPENED': return 'Opened';
+      case 'EXPIRED': return 'Expired';
+      case 'REVOKED': return 'Revoked';
+      default: return status;
+    }
+  }
+
   getStatusClass(status: string): string {
     switch (status) {
       case 'ACTIVE': return 'badge--active';
@@ -88,13 +208,14 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  // "8 min remaining", "6 days 23 hours remaining" (reads "now" so it ticks).
   getRemainingTime(expiresAt: string): string {
-    const ms = new Date(expiresAt).getTime() - Date.now();
+    const ms = new Date(expiresAt).getTime() - this.now();
     if (ms <= 0) return 'Expired';
-    // "8 min remaining", "6 days 23 hours remaining"
     return `${formatDurationText(ms / 1000)} remaining`;
   }
 
+  // Kept for compatibility; logout now lives in the app header.
   async logout(): Promise<void> {
     await this.authService.logout();
   }

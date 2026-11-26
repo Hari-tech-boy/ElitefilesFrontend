@@ -1,87 +1,160 @@
-<div class="success-page">
-  <div class="success-content">
-    <div class="success-header">
-      <span class="success-header__icon">✅</span>
-      <h1 class="success-header__title">File Protected & Ready</h1>
-    </div>
+<!--
+  Share-success page (signed in; the shared app header + bottom nav are drawn by AppComponent).
+  Order on the phone, top to bottom, is the order Priya needs things:
+  1. hero  2. password (save it!)  3. link  4. WhatsApp  5. timer + live status  6. actions
+-->
+<section class="page success">
 
-    <!-- Password box -->
-    <div class="password-box card">
-      <p class="password-box__label">⚠️ COPY AND SAVE THIS PASSWORD — shown only once</p>
-      @if (password()) {
-        <div class="password-box__value">
-          <code class="password-box__code">{{ password() }}</code>
-          <button class="copy-btn" (click)="copyToClipboard(password(), 'password')">
-            {{ copied() === 'password' ? '✓' : '📋' }}
-          </button>
-        </div>
-      } @else {
-        <!-- Reached after a reload or from an old link: the password is not kept anywhere -->
-        @if (status()?.passwordHint; as hint) {
-          <p class="password-box__hint">Password starts with: {{ hint }}…</p>
-        }
-        <p class="password-box__note">
-          The full password is shown only once, right after upload, and is not stored.
-          If you did not save it, delete this file below and upload it again.
-        </p>
-      }
-    </div>
+  <!-- ── Hero: the 3D shield closes its lock, then the title pops in ── -->
+  <header class="hero">
+    <app-shield-3d [size]="120" [state]="shieldState()" />
+    @if (ended()) {
+      <h1 class="page-title hero__title pop">This share has ended</h1>
+      <p class="page-subtitle rise" style="--i: 1">The link no longer works and the file is off our server.</p>
+    } @else {
+      <h1 class="page-title gradient-text hero__title pop">Sealed &amp; ready to share</h1>
+      <p class="page-subtitle rise" style="--i: 1">
+        Send the link and password to the print shop. The file deletes itself when time is up.
+      </p>
+    }
+  </header>
 
-    <!-- Share link -->
-    <div class="share-link card">
-      <p class="share-link__label">Share link</p>
-      <div class="share-link__value">
-        <code class="share-link__url">{{ shareUrl() }}</code>
-        <button class="copy-btn" (click)="copyToClipboard(shareUrl(), 'link')">
-          {{ copied() === 'link' ? '✓' : '📋' }}
+  <!-- ── Password card ── -->
+  <div class="card pw rise" style="--i: 2">
+    @if (password()) {
+      <p class="card-label card-label--warn" id="pw-label">Password — shown only once</p>
+      <div class="copy-row pw__box">
+        <code class="pw__code" aria-labelledby="pw-label">{{ password() }}</code>
+        <button type="button" class="copy-btn" [class.is-copied]="copied() === 'password'"
+                (click)="copyToClipboard(password(), 'password')"
+                [attr.aria-label]="copied() === 'password' ? 'Password copied' : 'Copy password'">
+          @if (copied() === 'password') {
+            <svg class="ico pop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            <span>Copied</span>
+          } @else {
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+            <span>Copy</span>
+          }
         </button>
       </div>
+      <p class="pw__warn">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z" /><path d="M12 10v5M12 18v.01" /></svg>
+        Save it now. We never store it.
+      </p>
+    } @else {
+      <!-- Reached after a reload or from an old link: the password is not kept anywhere -->
+      <p class="card-label">Password</p>
+      @if (status()?.passwordHint; as hint) {
+        <p class="pw__hint">Password starts with: <code>{{ hint }}…</code></p>
+      }
+      <p class="pw__note">
+        The full password is shown only once, right after upload, and is not stored.
+        If you did not save it, delete this file below and upload it again.
+      </p>
+    }
+  </div>
+
+  <!-- ── Share link card ── -->
+  <div class="card rise" style="--i: 3">
+    <p class="card-label" id="link-label">Share link</p>
+    <div class="copy-row">
+      <code class="link__url" aria-labelledby="link-label" [title]="shareUrl()">{{ shareUrl() }}</code>
+      <button type="button" class="copy-btn" [class.is-copied]="copied() === 'link'"
+              (click)="copyToClipboard(shareUrl(), 'link')"
+              [attr.aria-label]="copied() === 'link' ? 'Link copied' : 'Copy link'">
+        @if (copied() === 'link') {
+          <svg class="ico pop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          <span>Copied</span>
+        } @else {
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+          <span>Copy</span>
+        }
+      </button>
     </div>
+  </div>
 
-    <!-- WhatsApp button -->
-    <a [href]="whatsappUrl()" target="_blank" rel="noopener" class="whatsapp-btn">
-      💬 Share via WhatsApp
+  <!-- ── WhatsApp: the main action, so it is the biggest thing on the page ── -->
+  @if (!ended()) {
+    <a [href]="whatsappUrl()" target="_blank" rel="noopener" class="wa rise" style="--i: 4">
+      <svg class="wa__ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="wa__bubble" d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" />
+        <path class="wa__phone" d="M9 7.6c.3 0 .6 0 .8.5l.9 2c.1.3 0 .5-.1.7l-.6.7c-.1.2-.2.3 0 .6a7 7 0 0 0 3 2.7c.3.1.4.1.6-.1l.8-.9c.2-.2.4-.2.6-.1l2 .9c.3.1.4.3.4.5 0 .5-.2 1.3-.8 1.7-.6.5-1.6.7-2.8.3a11 11 0 0 1-5.4-4.7c-.8-1.4-.7-2.6-.2-3.3.3-.4.6-.6.9-.6z" />
+      </svg>
+      Send on WhatsApp
     </a>
+  }
 
-    <!-- Live countdown (counted in the browser from the expiry time) -->
+  <!-- ── Timer + live status (side by side on tablets/desktop) ── -->
+  <div class="live rise" style="--i: 5">
+
+    <!-- Countdown ring: drains from full (total = the largest time we have seen) -->
     @if (!ended() && timeRemaining() > 0) {
-      <div class="live-section card">
-        <p class="live-section__label">File auto-deletes in</p>
-        <app-countdown-timer [secondsRemaining]="timeRemaining()" />
+      <div class="card timer">
+        <app-countdown-ring [seconds]="timeRemaining()" [total]="ringTotal()" [size]="128" />
+        <div>
+          <p class="card-label">Auto-deletes in</p>
+          <p class="timer__text">The file is wiped from our server when this reaches zero.</p>
+        </div>
       </div>
     }
 
-    <!-- Live status (updates from /shares socket events) -->
-    <div class="live-section card">
-      <p class="live-section__label">Status</p>
-      @if (ended() === 'REVOKED') {
-        <p class="live-section__status">🗑 You deleted this file. The link no longer works.</p>
-      } @else if (ended() === 'EXPIRED') {
-        <p class="live-section__status">⏱ Time is up. The file has been permanently deleted.</p>
-      } @else if (ended() === 'GONE') {
-        <p class="live-section__status">This share has ended. The file has been deleted.</p>
-      } @else if (status(); as s) {
-        @if (s.viewCount > 0) {
-          <p class="live-section__status live-section__status--opened">
-            📖 Opened · {{ s.viewCount }} {{ s.viewCount === 1 ? 'view' : 'views' }}
-          </p>
-        } @else {
-          <p class="live-section__status">🔒 Not opened yet</p>
-        }
-      } @else {
-        <p class="live-section__status">🔒 Waiting for recipient...</p>
-      }
-    </div>
+    <!-- 3-step timeline: Created → Opened → Deleted -->
+    <div class="card">
+      <p class="card-label">Live status</p>
+      <ol class="steps">
+        <li class="step is-done">
+          <span class="step__dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </span>
+          <span class="step__body"><strong>Created</strong><small>Encrypted and link is live</small></span>
+        </li>
+        <li class="step" [class.is-done]="viewCount() > 0">
+          <span class="step__dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </span>
+          <span class="step__body">
+            <strong>Opened</strong>
+            <small aria-live="polite">
+              @if (viewCount() > 0) { {{ viewLabel() }} } @else if (ended()) { Not opened } @else if (status()) { Not opened yet } @else { Waiting for the print shop… }
+            </small>
+          </span>
+        </li>
+        <li class="step" [class.is-done]="!!ended()">
+          <span class="step__dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </span>
+          <span class="step__body">
+            <strong>Deleted</strong>
+            <small>{{ ended() ? 'File removed from our server' : 'Happens when the timer ends' }}</small>
+          </span>
+        </li>
+      </ol>
 
-    <!-- Actions -->
-    <div class="success-actions">
-      <!-- Everyone can kill the link early (sent to the wrong number, etc.) -->
-      @if (!ended()) {
-        <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
-          🗑 Delete this file now
-        </app-button>
-      }
-      <a routerLink="/upload" class="upload-another-btn">📤 Upload another</a>
+      <!-- How it ended (live event, or already gone when the page loaded) -->
+      <div role="status" aria-live="polite">
+        @if (ended() === 'REVOKED') {
+          <p class="status-msg">You deleted this file. The link no longer works.</p>
+        } @else if (ended() === 'EXPIRED') {
+          <p class="status-msg">Time is up. The file has been permanently deleted.</p>
+        } @else if (ended() === 'GONE') {
+          <p class="status-msg">This share has ended. The file has been deleted.</p>
+        }
+      </div>
     </div>
   </div>
-</div>
+
+  <!-- ── Actions ── -->
+  <div class="actions rise" style="--i: 6">
+    <a routerLink="/upload" class="btn-link btn-link--ghost actions__upload">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
+      Upload another
+    </a>
+    <!-- Everyone can kill the link early (sent to the wrong number, etc.) -->
+    @if (!ended()) {
+      <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+        Delete this file now
+      </app-button>
+    }
+  </div>
+</section>

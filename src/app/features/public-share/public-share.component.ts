@@ -1,13 +1,15 @@
 import {
   Component, OnInit, signal,
-  inject, DestroyRef, computed
+  inject, DestroyRef, computed, effect, untracked
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { SocketService } from '../../core/services/socket.service';
 import { formatClock } from '../../shared/utils/format-duration';
+import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
+import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
+import { ButtonComponent } from '../../shared/components/button/button.component';
 
 /**
  * What: loads pdf.js only when the print-shop page needs it (it is ~300 kB,
@@ -33,282 +35,362 @@ type ViewState =
   | 'EXPIRED'
   | 'NOT_FOUND';
 
+/*
+ * PRINT-SHOP PAGE (/share/:token) — no app header, no login.
+ * Ravi (print shop) opens the link, types the password, sees the pages as
+ * white "paper" sheets, prints, and the file deletes itself when the ring
+ * reaches zero. Security rules kept: no download button, right-click blocked
+ * on the pages, trimmed password used for both server check and pdf.js.
+ */
 @Component({
   selector: 'app-public-share',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, Shield3dComponent, CountdownRingComponent, ButtonComponent],
   template: `
-    <!-- Countdown bar — always visible when in VIEWER state -->
-    @if (viewState() === 'VIEWER') {
-      <div class="countdown-bar" [class.urgent]="isUrgent()">
-        <span class="timer-icon">⏱</span>
-        <span class="timer-text">
-          This file auto-deletes in
-          <strong>{{ formatTime(socketService.timeRemaining()) }}</strong>
-        </span>
-      </div>
-    }
-
-    <!-- PASSWORD ENTRY STATE -->
+    <!-- ── PASSWORD ENTRY (also shown again after a wrong password) ── -->
     @if (viewState() === 'PASSWORD_ENTRY' || viewState() === 'WRONG_PASSWORD') {
-      <div class="password-screen">
-        <div class="logo">🛡️ EliteFiles</div>
-        <div class="card">
-          <h2>Secure Document</h2>
-          <p class="subtitle">Enter the password to view this document</p>
+      <section class="screen">
+        <div class="hero rise">
+          <app-shield-3d [size]="120" state="idle" />
+        </div>
+
+        <section class="card gate rise" style="--i: 1"
+                 [class.gate--shake]="viewState() === 'WRONG_PASSWORD'"
+                 aria-labelledby="gate-title">
+          <h1 id="gate-title" class="gate__title">Secure document</h1>
+          <p class="gate__text">Enter the password the sender gave you</p>
 
           @if (viewState() === 'WRONG_PASSWORD') {
-            <div class="error-banner">
-              ❌ Wrong password. Please try again.
+            <div class="form-error-banner" role="alert">
+              Wrong password. Check it with the sender and try again.
             </div>
           }
 
-          <input
-            type="password"
-            [(ngModel)]="enteredPassword"
-            placeholder="Enter password"
-            class="password-input"
-            (keyup.enter)="verifyAndLoad()"
-          />
+          <form (ngSubmit)="verifyAndLoad()" class="gate__form">
+            <div class="form-group">
+              <label class="form-label" for="share-password">Password</label>
+              <div class="pw">
+                <input
+                  id="share-password"
+                  name="password"
+                  class="form-input pw__input"
+                  [class.form-input--error]="viewState() === 'WRONG_PASSWORD'"
+                  [type]="showPassword() ? 'text' : 'password'"
+                  [(ngModel)]="enteredPassword"
+                  placeholder="e.g. Kp7#mQ2x"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  [attr.aria-invalid]="viewState() === 'WRONG_PASSWORD'"
+                />
+                <button type="button" class="pw__toggle"
+                        (click)="togglePassword()"
+                        [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                        [class.is-on]="showPassword()">
+                  @if (showPassword()) {
+                    <!-- eye with slash = hide -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7 1.7 0 3.2-.5 4.6-1.3"/></svg>
+                  } @else {
+                    <!-- open eye = show -->
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  }
+                </button>
+              </div>
+            </div>
 
-          <button
-            class="btn-primary"
-            (click)="verifyAndLoad()"
-            [disabled]="isLoading()">
-            @if (isLoading()) {
-              <span>Loading...</span>
-            } @else {
-              <span>🔓 View Document</span>
-            }
-          </button>
+            <app-button type="submit" variant="primary"
+                        [loading]="isLoading()"
+                        [disabled]="isLoading()">
+              View document
+            </app-button>
+          </form>
+        </section>
 
-          <p class="hint">
-            This document will be permanently deleted when the timer expires.
-          </p>
-        </div>
-      </div>
+        <!-- Trust row: what this page promises, in three words -->
+        <ul class="trust rise" style="--i: 2" aria-label="How this file is protected">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            Encrypted
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            View-only
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>
+            Auto-deletes
+          </li>
+        </ul>
+      </section>
     }
 
-    <!-- LOADING STATE -->
+    <!-- ── LOADING: shield closes its lock while we fetch + decrypt ── -->
     @if (viewState() === 'LOADING') {
-      <div class="loading-screen">
-        <div class="spinner"></div>
-        <p>Loading secure document...</p>
-      </div>
+      <section class="screen">
+        <app-shield-3d [size]="120" state="locking" />
+        <p class="status-text" role="status" aria-live="polite">Decrypting securely…</p>
+      </section>
     }
 
-    <!-- PDF VIEWER STATE -->
+    <!-- ── PDF VIEWER ── -->
     @if (viewState() === 'VIEWER') {
-      <div class="viewer-container">
-        <!-- Toolbar -->
-        <div class="viewer-toolbar">
-          <span class="filename">{{ filename() }}</span>
-          <button class="btn-print" (click)="printDoc()">
-            🖨️ Print
-          </button>
-        </div>
+      <div class="viewer">
+        <!-- Sticky glass bar: file name, time left, Print -->
+        <header class="topbar" [class.topbar--urgent]="showUrgent()">
+          <div class="topbar__info">
+            <span class="topbar__name" [title]="filename()">{{ filename() }}</span>
+            <span class="topbar__sub" aria-live="polite">
+              @if (showUrgent()) {
+                Less than a minute left. Print now.
+              } @else {
+                View only · deletes automatically
+              }
+            </span>
+          </div>
 
-        <!-- PDF Pages rendered here -->
+          @if (totalSeen() > 0) {
+            <app-countdown-ring [seconds]="socketService.timeRemaining()"
+                                [total]="totalSeen()" [size]="52" caption="" />
+          } @else {
+            <span class="ring-wait skeleton" aria-hidden="true"></span>
+          }
+
+          <button type="button" class="print-btn" (click)="printDoc()" aria-label="Print document">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+            <span>Print</span>
+          </button>
+        </header>
+
+        <!-- PDF pages rendered here (right-click blocked, no download) -->
         @defer (on immediate) {
           <div class="pdf-scroll-area" (contextmenu)="$event.preventDefault()">
+            @if (pdfPages().length === 0) {
+              <div class="paper paper--wait skeleton" aria-hidden="true"></div>
+            }
             @for (page of pdfPages(); track page) {
-              <canvas
-                [id]="'pdf-page-' + page"
-                class="pdf-page-canvas">
-              </canvas>
+              <figure class="paper rise" [style.--i]="page < 4 ? page - 1 : 3">
+                <canvas
+                  [id]="'pdf-page-' + page"
+                  class="pdf-page-canvas"
+                  [attr.aria-label]="'Page ' + page + ' of ' + pdfPages().length">
+                </canvas>
+              </figure>
+              @if (pdfPages().length > 1) {
+                <p class="page-no">Page {{ page }} of {{ pdfPages().length }}</p>
+              }
             }
           </div>
         }
       </div>
     }
 
-    <!-- EXPIRED STATE -->
+    <!-- ── EXPIRED / REVOKED ── -->
     @if (viewState() === 'EXPIRED') {
-      <div class="expired-screen">
-        <div class="expired-icon">🗑️</div>
-        @if (socketService.endReason() === 'REVOKED') {
-          <h2>The sender has deleted this file</h2>
-          <p>The owner removed this document before the timer ended. It can no longer be accessed.</p>
-        } @else {
-          <h2>File Permanently Deleted</h2>
-          <p>This document has been securely deleted and can no longer be accessed.</p>
-        }
-        <p class="brand">Protected by EliteFiles 🛡️</p>
-      </div>
+      <section class="screen end">
+        <div class="pop"><app-shield-3d [size]="120" state="ended" /></div>
+        <div class="end__text rise" style="--i: 1" role="status">
+          @if (socketService.endReason() === 'REVOKED') {
+            <h1>The sender has deleted this file</h1>
+            <p>The owner removed this document before the timer ended. It can no longer be accessed.</p>
+          } @else {
+            <h1>File Permanently Deleted</h1>
+            <p>This document has been securely deleted and can no longer be accessed.</p>
+          }
+        </div>
+      </section>
     }
 
-    <!-- NOT FOUND STATE -->
+    <!-- ── NOT FOUND ── -->
     @if (viewState() === 'NOT_FOUND') {
-      <div class="expired-screen">
-        <div class="expired-icon">❌</div>
-        <h2>Link Not Valid</h2>
-        <p>This link has expired, been revoked, or does not exist.</p>
-      </div>
+      <section class="screen end">
+        <div class="pop"><app-shield-3d [size]="120" state="ended" /></div>
+        <div class="end__text rise" style="--i: 1" role="status">
+          <h1>Link Not Valid</h1>
+          <p>This link has expired, been revoked, or does not exist.</p>
+        </div>
+      </section>
     }
+
+    <footer class="site-footer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+      Protected by EliteFiles
+    </footer>
   `,
   styles: [`
+    /* Page shell: full height column, footer pinned at the bottom */
     :host {
-      display: block;
-      min-height: 100vh;
-      background: #0F2942;
-      color: white;
-    }
-    .countdown-bar {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: #1A3A5C;
-      border-bottom: 2px solid #A32D2D;
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 14px;
-      color: #C5DFFE;
-    }
-    .countdown-bar.urgent {
-      background: #3B0F0F;
-      border-color: #FF4444;
-      animation: pulse 1s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.8; }
-    }
-    .countdown-bar strong { color: #FF6B6B; font-size: 16px; }
-    .password-screen {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
       min-height: 100vh;
-      padding: 20px;
+      min-height: 100dvh;
+      color: var(--color-text-primary);
     }
-    .logo {
-      font-size: 28px;
-      font-weight: 600;
-      margin-bottom: 24px;
-    }
-    .card {
-      background: #1A3A5C;
-      border-radius: 16px;
-      padding: 32px;
-      width: 100%;
-      max-width: 400px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    h2 { margin: 0; font-size: 20px; }
-    .subtitle { margin: 0; color: #7EB0E8; font-size: 14px; }
-    .error-banner {
-      background: #3B0F0F;
-      border: 1px solid #A32D2D;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 13px;
-      color: #FF6B6B;
-    }
-    .password-input {
-      width: 100%;
-      padding: 12px 16px;
-      border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(255,255,255,0.05);
-      color: white;
-      font-size: 15px;
-      outline: none;
-    }
-    .password-input:focus {
-      border-color: #378ADD;
-    }
-    .btn-primary {
-      width: 100%;
-      padding: 12px;
-      background: #378ADD;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-size: 15px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .hint { margin: 0; font-size: 12px; color: #7EB0E8; text-align: center; }
-    .loading-screen {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      gap: 16px;
-      color: #7EB0E8;
-    }
-    .spinner {
-      width: 40px; height: 40px;
-      border: 3px solid rgba(255,255,255,0.1);
-      border-top-color: #378ADD;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .viewer-container { display: flex; flex-direction: column; min-height: 100vh; }
-    .viewer-toolbar {
-      position: sticky;
-      top: 0;
-      background: #1A3A5C;
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 50;
-      margin-top: 48px;
-    }
-    .filename { font-size: 14px; color: #C5DFFE; }
-    .btn-print {
-      background: #1D9E75;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 16px;
-      cursor: pointer;
-      font-size: 13px;
-    }
-    .pdf-scroll-area {
+    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Centred column used by password, loading and end states */
+    .screen {
       flex: 1;
-      overflow-y: auto;
-      background: #525659;
-      padding: 20px;
       display: flex;
       flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 32px 16px 16px;
+      text-align: center;
+    }
+    .hero { margin-bottom: -4px; }
+
+    /* Password card */
+    .gate { width: 100%; max-width: 400px; text-align: left; }
+    .gate--shake { animation: shake 0.45s var(--ease-out); }
+    .gate__title { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; text-align: center; }
+    .gate__text { margin: 4px 0 18px; color: var(--color-text-secondary); font-size: 0.95rem; text-align: center; }
+    .gate .form-error-banner { margin-bottom: 16px; }
+    .gate__form .form-group { margin-bottom: 18px; }
+
+    /* Password input with the eye button inside it */
+    .pw { position: relative; }
+    .pw__input { padding-right: 52px; letter-spacing: 0.02em; }
+    .pw__toggle {
+      position: absolute;
+      top: 50%;
+      right: 2px;
+      transform: translateY(-50%);
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      color: var(--color-text-secondary);
+      transition: color var(--transition-fast), background var(--transition-fast);
+    }
+    .pw__toggle:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .pw__toggle svg { width: 20px; height: 20px; }
+
+    /* Trust row */
+    .trust {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 16px;
+      font-size: 0.8rem;
+      color: var(--color-text-secondary);
+    }
+    .trust li { display: inline-flex; align-items: center; gap: 6px; }
+    .trust svg { width: 15px; height: 15px; color: #3fd1a1; }
+
+    .status-text { color: var(--color-text-secondary); font-weight: 600; animation: pulse 1.6s ease-in-out infinite; }
+
+    /* Expired / not found */
+    .end__text { max-width: 420px; }
+    .end__text h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .end__text p { color: var(--color-text-secondary); font-size: 0.95rem; }
+
+    /* ── Viewer ── */
+    .viewer { flex: 1; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
       align-items: center;
       gap: 12px;
+      padding: 10px 16px;
+      background: rgba(10, 29, 49, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--color-border);
+      transition: border-color var(--transition-base), background var(--transition-base);
     }
-    .pdf-page-canvas {
-      width: 100%;
-      max-width: 800px;
-      display: block;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    .topbar--urgent { border-bottom-color: var(--color-danger-bright); background: rgba(59, 15, 15, 0.9); }
+    .topbar__info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+    .topbar__name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar__sub { font-size: 0.75rem; color: var(--color-text-muted); }
+    .topbar--urgent .topbar__sub { color: #ffb4b4; font-weight: 600; }
+    .ring-wait { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; }
+
+    .print-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      background: var(--grad-success);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: var(--shadow-glow-success), var(--inner-highlight);
+      transition: transform var(--transition-fast), filter var(--transition-fast);
+    }
+    .print-btn:hover { filter: brightness(1.08); }
+    .print-btn:active { transform: scale(0.96); }
+    .print-btn svg { width: 18px; height: 18px; }
+
+    .pdf-scroll-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 20px 12px 8px;
       user-select: none;
       -webkit-user-select: none;
     }
-    .expired-screen {
+
+    /* Each page sits on a white sheet of "paper" */
+    .paper {
+      width: 100%;
+      max-width: 900px;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .paper--wait { aspect-ratio: 1 / 1.414; max-width: 600px; background: rgba(255, 255, 255, 0.06); }
+    .pdf-page-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .page-no { font-size: 0.75rem; color: var(--color-text-muted); margin-bottom: 12px; }
+
+    .site-footer {
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
-      text-align: center;
-      padding: 40px 20px;
-      gap: 12px;
+      gap: 6px;
+      padding: 20px 16px calc(20px + var(--safe-bottom));
+      font-size: 0.8rem;
+      color: var(--color-text-muted);
     }
-    .expired-icon { font-size: 64px; }
-    .brand { color: #7EB0E8; font-size: 14px; }
+    .site-footer svg { width: 14px; height: 14px; }
 
+    @media (min-width: 768px) {
+      .screen { gap: 24px; }
+      .topbar { padding: 12px 24px; gap: 16px; }
+      .pdf-scroll-area { padding: 32px 24px 8px; gap: 10px; }
+    }
+
+    /* Printing: only the pages, on plain white paper */
     @media print {
-      .countdown-bar,
-      .viewer-toolbar { display: none !important; }
-      .pdf-scroll-area { background: white; padding: 0; }
+      .topbar,
+      .site-footer,
+      .page-no { display: none !important; }
+      :host { min-height: 0; background: white; }
+      .pdf-scroll-area { background: white; padding: 0; gap: 0; }
+      .paper { max-width: none; box-shadow: none; border-radius: 0; animation: none; break-inside: avoid; }
     }
   `]
 })
@@ -327,7 +409,26 @@ export class PublicShareComponent implements OnInit {
   pdfPages = signal<number[]>([]);
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
+  // UI only: show the typed password as plain text (eye button)
+  showPassword = signal(false);
+
+  // UI only: the largest "seconds left" the server has sent us. We use it as
+  // the full length of the ring, so the ring empties as time runs out.
+  totalSeen = signal(0);
+
+  // UI only: red top bar only once real countdown ticks have arrived
+  // (before the first tick timeRemaining is 0, which is not "urgent").
+  showUrgent = computed(() => this.totalSeen() > 0 && this.isUrgent());
+
   private pdfArrayBuffer: ArrayBuffer | null = null;
+
+  constructor() {
+    // Each countdown tick: remember the biggest value seen for the ring's total.
+    effect(() => {
+      const left = this.socketService.timeRemaining();
+      if (left > untracked(this.totalSeen)) this.totalSeen.set(left);
+    });
+  }
 
   ngOnInit() {
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
@@ -345,6 +446,11 @@ export class PublicShareComponent implements OnInit {
       cleanup();
       this.socketService.disconnectViewer();
     });
+  }
+
+  // Eye button: switch the password field between dots and plain text
+  togglePassword() {
+    this.showPassword.update(v => !v);
   }
 
   async verifyAndLoad() {

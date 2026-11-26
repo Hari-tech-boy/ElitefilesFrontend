@@ -1,92 +1,181 @@
-<div class="dashboard">
-  <!-- Header -->
-  <header class="dash-header">
-    <h1 class="dash-header__title">My Shares</h1>
-    <div class="dash-header__actions">
-      <a routerLink="/upload" class="dash-header__upload-btn">+ Upload</a>
-      <button class="dash-header__bell" [attr.data-count]="unread() > 0 ? unread() : null">
-        🔔
-      </button>
-      <button class="dash-header__logout" (click)="logout()">Logout</button>
+<div class="page dash" [attr.aria-busy]="loading()">
+  <!-- ── Greeting + main action ─────────────────────────────────────────── -->
+  <div class="dash-head rise">
+    <div>
+      <h1 class="page-title"><span class="gradient-text">Your shares</span></h1>
+      <p class="page-subtitle">
+        @if (firstName()) { Hi {{ firstName() }}, here's what is live right now. }
+        @else { Here's what is live right now. }
+      </p>
     </div>
-  </header>
+    <a routerLink="/upload" class="btn-link dash-head__cta">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      New share
+    </a>
+  </div>
 
-  <!-- Daily usage -->
-  @if (usage(); as u) {
-    <div class="usage-card card">
-      @if (isPro()) {
-        <span class="usage-card__text">♾️ Unlimited shares</span>
-        <span class="badge badge--pro">PRO</span>
-      } @else {
-        <div class="usage-card__info">
-          <span class="usage-card__text">{{ u.daily_used }} of {{ u.daily_limit }} shares used today</span>
-          <div class="usage-card__bar">
-            <div class="usage-card__fill" [style.width.%]="(u.daily_used / u.daily_limit) * 100"></div>
-          </div>
-        </div>
+  <!-- ── Stats ──────────────────────────────────────────────────────────── -->
+  <section class="stats" aria-label="Summary">
+    @if (showStatsSkeleton()) {
+      @for (i of [0, 1, 2, 3]; track i) {
+        <div class="stat card skeleton" aria-hidden="true"></div>
       }
-    </div>
-  }
-
-  <!-- Active shares -->
-  <section class="section">
-    <h2 class="section__title">Active Shares</h2>
-    @if (shares().length === 0) {
-      <div class="empty-state card">
-        <span class="empty-state__icon">📂</span>
-        <p class="empty-state__text">No active shares — upload a document to get started</p>
-        <a routerLink="/upload" class="empty-state__link">Upload now →</a>
-      </div>
     } @else {
-      <div class="shares-grid">
-        @for (share of shares(); track share.token) {
-          <div class="share-card card">
-            <div class="share-card__top">
-              <span class="share-card__name">{{ share.originalFilename || 'Document' }}</span>
-              <span class="badge" [class]="getStatusClass(share.status)">{{ share.status }}</span>
-            </div>
-            <div class="share-card__meta">
-              <span>👁 {{ share.viewCount }} views</span>
-              <span>⏱ {{ getRemainingTime(share.expiresAt) }}</span>
-            </div>
-            <!-- Revoke is for everyone (FREE and PRO): it is a safety feature -->
-            @if (share.status === 'ACTIVE' || share.status === 'OPENED') {
-              <app-button
-                variant="danger"
-                [loading]="revokingToken() === share.token"
-                (click)="onRevoke(share.token)"
-              >Revoke</app-button>
-            }
-          </div>
+      <!-- Shared today -->
+      <div class="stat card rise" style="--i: 1">
+        <span class="stat__icon stat__icon--blue" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+        </span>
+        <span class="stat__value">
+          @if (isPro()) { ∞ } @else if (usage(); as u) { {{ u.daily_used }}<small>/{{ u.daily_limit }}</small> } @else { — }
+        </span>
+        <span class="stat__label">Shared today</span>
+        @if (!isPro() && usage()) {
+          <span class="stat__bar" role="progressbar" aria-label="Shares used today"
+                [attr.aria-valuenow]="usagePercent()" aria-valuemin="0" aria-valuemax="100">
+            <span class="stat__fill" [class.stat__fill--full]="usagePercent() >= 100"
+                  [style.transform]="'scaleX(' + usagePercent() / 100 + ')'"></span>
+          </span>
+        }
+      </div>
+
+      <!-- Active now -->
+      <div class="stat card rise" style="--i: 2">
+        <span class="stat__icon stat__icon--green" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+        </span>
+        <span class="stat__value" aria-live="polite">{{ activeCount() }}</span>
+        <span class="stat__label">Active now</span>
+      </div>
+
+      <!-- Total views -->
+      <div class="stat card rise" style="--i: 3">
+        <span class="stat__icon stat__icon--blue" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+        <span class="stat__value" aria-live="polite">{{ totalViews() }}</span>
+        <span class="stat__label">Total views</span>
+      </div>
+
+      <!-- Plan -->
+      <div class="stat card rise" [class.stat--pro]="isPro()" style="--i: 4">
+        <span class="stat__icon stat__icon--gold" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8Z"/></svg>
+        </span>
+        @if (isPro()) {
+          <span class="stat__value"><span class="badge badge--pro">PRO</span></span>
+          <span class="stat__label">Plan</span>
+        } @else {
+          <span class="stat__value">Free</span>
+          <span class="stat__label">Plan</span>
+          <a routerLink="/pricing" class="stat__link">Go Pro →</a>
         }
       </div>
     }
   </section>
 
-  <!-- Share history — PRO only -->
-  <section class="section">
-    <h2 class="section__title">Share History</h2>
+  <!-- ── Active shares ──────────────────────────────────────────────────── -->
+  <section class="block" aria-labelledby="active-title">
+    <h2 class="section-title" id="active-title">
+      Active shares
+      @if (!showSharesSkeleton()) { <span class="count">{{ activeCount() }}</span> }
+    </h2>
+
+    @if (showSharesSkeleton()) {
+      <div class="shares-grid" aria-hidden="true">
+        @for (i of [0, 1]; track i) {
+          <div class="card share-skel">
+            <div class="skeleton share-skel__line"></div>
+            <div class="share-skel__row">
+              <div class="skeleton share-skel__ring"></div>
+              <div class="skeleton share-skel__line" style="width: 40%"></div>
+            </div>
+            <div class="skeleton share-skel__btn"></div>
+          </div>
+        }
+      </div>
+    } @else if (shares().length === 0) {
+      <!-- Empty state: brand shield + one clear next step -->
+      <div class="empty card rise">
+        <app-shield-3d [size]="96" state="idle" />
+        <h3 class="empty__title">No active shares</h3>
+        <p class="empty__text">Upload an Aadhaar, marksheet or any document. You get a locked link to send to the print shop, and the file deletes itself.</p>
+        <a routerLink="/upload" class="btn-link">Share a document</a>
+      </div>
+    } @else {
+      <div class="shares-grid">
+        @for (share of shares(); track share.token; let i = $index) {
+          <article class="share card card--interactive rise" [style.--i]="i < 6 ? i : 6">
+            <div class="share__top">
+              <span class="share__file" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>
+                <em>{{ fileExt(share.originalFilename) }}</em>
+              </span>
+              <h3 class="share__name" [title]="share.originalFilename || 'Document'">{{ share.originalFilename || 'Document' }}</h3>
+              <span class="badge" [class]="getStatusClass(share.status)">{{ statusLabel(share.status) }}</span>
+            </div>
+
+            <div class="share__mid">
+              <app-countdown-ring [seconds]="secondsLeft(share.expiresAt)" [total]="totalSeconds(share)" [size]="64" caption="" />
+              <div class="share__meta">
+                <span class="share__time">{{ getRemainingTime(share.expiresAt) }}</span>
+                <span class="share__views">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  {{ viewsLabel(share.viewCount) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="share__actions">
+              <button type="button" class="icon-btn share__copy" (click)="copyLink(share.token)"
+                      [attr.aria-label]="'Copy link for ' + (share.originalFilename || 'document')" title="Copy link">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+              </button>
+              <!-- Revoke is for everyone (FREE and PRO): it is a safety feature -->
+              @if (share.status === 'ACTIVE' || share.status === 'OPENED') {
+                <app-button
+                  class="share__revoke"
+                  variant="danger"
+                  [loading]="revokingToken() === share.token"
+                  (click)="onRevoke(share.token)"
+                >Revoke</app-button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- ── Share history (PRO) / upgrade banner (FREE) ────────────────────── -->
+  <section class="block" aria-labelledby="history-title">
+    <h2 class="section-title" id="history-title">
+      Share history
+      @if (isPro() && history().length) { <span class="count">{{ history().length }}</span> }
+    </h2>
+
     @if (isPro()) {
       @if (history().length === 0) {
-        <p class="section__empty">No share history yet</p>
+        <p class="block__empty card">No share history yet. Finished shares show up here.</p>
       } @else {
-        <div class="history-table-wrap">
-          <table class="history-table">
+        <!-- One table: rows stack as cards on phones, normal table on desktop -->
+        <div class="history card rise">
+          <table class="history__table">
             <thead>
               <tr>
-                <th>File</th>
-                <th>Shared</th>
-                <th>Views</th>
-                <th>Status</th>
+                <th scope="col">File</th>
+                <th scope="col">Shared</th>
+                <th scope="col">Views</th>
+                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody>
               @for (h of history(); track h.token) {
                 <tr>
-                  <td class="history-table__name">{{ h.originalFilename || 'Document' }}</td>
-                  <td>{{ h.createdAt | slice:0:10 }}</td>
-                  <td>{{ h.viewCount }}</td>
-                  <td><span class="badge" [class]="getStatusClass(h.status)">{{ h.status }}</span></td>
+                  <td class="history__name" [title]="h.originalFilename || 'Document'">{{ h.originalFilename || 'Document' }}</td>
+                  <td class="history__date">{{ h.createdAt | date: 'd MMM y' }}</td>
+                  <td class="history__views">{{ viewsLabel(h.viewCount) }}</td>
+                  <td class="history__status"><span class="badge" [class]="getStatusClass(h.status)">{{ statusLabel(h.status) }}</span></td>
                 </tr>
               }
             </tbody>
@@ -94,12 +183,18 @@
         </div>
       }
     } @else {
-      <div class="upgrade-banner card">
-        <div class="upgrade-banner__content">
-          <h3 class="upgrade-banner__title">Go Pro — ₹149/month</h3>
-          <p class="upgrade-banner__text">Unlimited shares · Custom passwords · View tracking</p>
+      <!-- FREE: friendly upgrade pitch with a gold edge -->
+      <div class="upgrade card rise">
+        <div class="upgrade__body">
+          <span class="badge badge--pro">PRO</span>
+          <h3 class="upgrade__title">Do more with Pro · ₹149</h3>
+          <ul class="upgrade__list">
+            <li>Unlimited shares every day</li>
+            <li>Your own password, links up to 7 days</li>
+            <li>Full history of past shares</li>
+          </ul>
         </div>
-        <a routerLink="/pricing" class="upgrade-banner__btn">Upgrade →</a>
+        <a routerLink="/pricing" class="btn-link upgrade__cta">See plans</a>
       </div>
     }
   </section>

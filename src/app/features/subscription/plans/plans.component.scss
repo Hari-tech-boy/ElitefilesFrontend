@@ -1,99 +1,287 @@
-.plans-page {
-  min-height: 100vh;
-  padding: 24px 16px;
-  max-width: 720px;
-  margin: 0 auto;
+// ============================================================================
+// EliteFiles | Pricing page styles
+// Mobile first (375px). Only transform/opacity animate. Uses styles.scss tokens.
+// ============================================================================
+
+// Signed-out visitors have no sticky header, so pull the content up a bit
+.plans--guest { padding-top: 16px; }
+
+// "← Back" link (signed out only) — 44px tall tap target
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px 0 4px;
+  margin-bottom: 4px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: var(--radius-md);
+  &:hover { color: #fff; }
 }
 
-.plans-header {
+// ── Hero ─────────────────────────────────────────────────────────────────────
+.hero {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 
-  &__back {
-    display: inline-block;
-    margin-bottom: 16px;
-    font-size: 0.875rem;
+  &__shield {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .page-subtitle { max-width: 440px; margin: 8px auto 0; }
+}
+
+// Three small "every plan" chips under the subtitle
+.trust {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+
+  li {
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-border-strong);
+    background: rgba(255, 255, 255, 0.04);
     color: var(--color-text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
   }
-  &__title { font-size: 1.75rem; font-weight: 800; margin-bottom: 8px; }
-  &__subtitle { color: var(--color-text-secondary); }
 }
 
-.plans-grid {
+// ── Plan grid ────────────────────────────────────────────────────────────────
+.grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 22px;
+  align-items: stretch;
 
-  @media (min-width: 560px) {
+  > div { display: flex; } // .rise wrapper; lets the card fill the row height
+
+  @media (min-width: 768px) {
     grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 12px 0; // room for the scaled PRO card
   }
 }
 
-.plan-card {
-  position: relative;
+// ── Plan card ────────────────────────────────────────────────────────────────
+// The entrance (.rise) sits on the wrapper, so the card's own transform
+// (scale/hover lift) does not fight the animation.
+.plan {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 28px 24px;
+  transition: transform var(--transition-base), border-color var(--transition-base);
 
-  &--pro {
-    border-color: rgba(239, 159, 39, 0.3);
-    background: linear-gradient(180deg, rgba(239,159,39,0.06) 0%, var(--color-surface) 100%);
+  @media (hover: hover) {
+    &:hover { transform: translateY(-3px); border-color: var(--color-border-accent); }
   }
 
-  &__badge {
-    position: absolute;
-    top: -10px; right: 16px;
-    background: linear-gradient(135deg, #EF9F27, #F0C040);
-    color: #0F2942;
-    font-size: 0.625rem;
-    font-weight: 800;
-    padding: 4px 10px;
-    border-radius: 12px;
-    letter-spacing: 0.05em;
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
-
-  &__name { font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; }
+  &__name { font-size: 1.2rem; font-weight: 700; }
 
   &__price {
+    margin-top: 6px;
     font-size: 2.5rem;
     font-weight: 800;
-    margin-bottom: 20px;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
 
-    span { font-size: 0.938rem; font-weight: 400; color: var(--color-text-secondary); }
-  }
-
-  &__features {
-    list-style: none;
-    flex: 1;
-    margin-bottom: 24px;
-
-    li {
-      padding: 6px 0;
-      font-size: 0.875rem;
+    span {
+      margin-left: 4px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      letter-spacing: 0;
       color: var(--color-text-secondary);
     }
   }
+  &__desc {
+    margin-top: 4px;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+
+  &__cta { margin-top: auto; padding-top: 20px; }
+  &__note {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
 }
 
-.plan-btn {
-  display: block;
-  text-align: center;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: 0.938rem;
-  text-decoration: none;
-  transition: all var(--transition-fast);
+.cta { width: 100%; min-height: 48px; }
 
-  &--ghost {
+// ── PRO highlight: glowing accent border + ribbon + slight scale ────────────
+.plan--pro {
+  border-color: var(--color-border-accent);
+  background: linear-gradient(170deg, rgba(55, 138, 221, 0.2) 0%, rgba(26, 58, 92, 0.75) 55%);
+
+  // Soft glow behind the card that breathes (opacity only = cheap)
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px rgba(91, 163, 232, 0.55), 0 0 32px rgba(55, 138, 221, 0.45);
+    opacity: 0.55;
+    animation: glow 3.6s var(--ease-in-out) infinite;
+    pointer-events: none;
+  }
+
+  @media (min-width: 768px) {
+    transform: scale(1.03);
+    @media (hover: hover) {
+      &:hover { transform: scale(1.03) translateY(-3px); }
+    }
+  }
+}
+@keyframes glow { 50% { opacity: 1; } }
+
+// "Most popular" tag hanging off the top edge
+.ribbon {
+  position: absolute;
+  top: -12px;
+  right: 18px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--grad-accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-glow-accent);
+}
+
+// The user's own plan gets a calm green edge
+.plan--current { border-color: rgba(29, 158, 117, 0.55); }
+
+// ── Feature checklist ────────────────────────────────────────────────────────
+.feats {
+  list-style: none;
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  &__no { color: var(--color-text-muted); }
+}
+
+// Round check (green) or cross (grey) icon
+.ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(29, 158, 117, 0.2);
+  color: #3fd1a1;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  &--no { background: rgba(255, 255, 255, 0.06); color: var(--color-text-muted); }
+}
+
+.soon {
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(239, 159, 39, 0.16);
+  color: var(--color-warning);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+// ── FAQ accordion ────────────────────────────────────────────────────────────
+.faq {
+  margin-top: 40px;
+
+  &__item {
     border: 1px solid var(--color-border);
-    color: var(--color-text-secondary);
-    &:hover { border-color: var(--color-accent); color: var(--color-accent); }
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.03);
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+
+    & + & { margin-top: 10px; }
+    &[open] { border-color: var(--color-border-strong); background: rgba(255, 255, 255, 0.05); }
   }
 
-  &--primary {
-    background: linear-gradient(135deg, #EF9F27, #F0C040);
-    color: #0F2942;
-    &:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,159,39,0.3); color: #0F2942; }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 12px 16px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-md);
+
+    &::-webkit-details-marker { display: none; }
   }
+
+  // Chevron turns when the question opens
+  .chev {
+    flex: none;
+    fill: none;
+    stroke: var(--color-text-secondary);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--transition-base);
+  }
+  &__item[open] .chev { transform: rotate(180deg); }
+
+  // Answer slides in gently when opened
+  &__a {
+    padding: 0 16px 16px;
+    color: var(--color-text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  &__item[open] &__a { animation: rise var(--dur-base) var(--ease-out) both; }
+}
+
+// Text only screen readers hear ("Included:" / "Not included:")
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan--pro::before { animation: none; opacity: 0.8; }
 }

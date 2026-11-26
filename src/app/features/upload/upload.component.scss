@@ -1,98 +1,291 @@
-.upload-page {
-  min-height: 100vh;
-  padding: 16px;
-  max-width: 560px;
-  margin: 0 auto;
-}
+// EliteFiles | Upload page — title, usage, steps, drop zone, settings, CTA
+// Uses the global design system (styles.scss). Only transform/opacity animate.
 
-.upload-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0 24px;
-
-  &__logo { font-size: 1.25rem; font-weight: 800; }
-  &__actions { display: flex; align-items: center; gap: 12px; }
-  &__link { font-size: 0.875rem; color: var(--color-text-secondary); }
-}
-
-.upload-content {
+.upload {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: fadeIn 0.3s ease;
+
+  // Phones: leave room for the sticky "Protect & Share" bar above the bottom nav
+  @media (max-width: 767.98px) {
+    &--form { padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 120px); }
+  }
 }
 
-.usage-bar {
-  &__text { font-size: 0.813rem; color: var(--color-text-secondary); margin-bottom: 6px; display: block; }
-  &__track { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
-  &__fill { height: 100%; background: var(--color-accent); border-radius: 2px; transition: width 0.3s; }
+// ── Usage chip ──
+.usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.875rem;
+
+  &__row { flex: 1 1 100%; display: flex; justify-content: space-between; gap: 8px; }
+  &__text { color: var(--color-text-secondary); strong { color: #fff; } }
+  &__link { font-weight: 700; color: var(--color-warning); }
+  &__track { flex: 1 1 100%; height: 4px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  &__fill { height: 100%; border-radius: inherit; background: var(--grad-accent); transition: width var(--transition-slow); }
+
+  &--full {
+    border-color: rgba(239, 159, 39, 0.4);
+    .usage__fill { background: var(--grad-pro); }
+  }
 }
 
-.file-preview {
+// ── 3-step indicator ──
+.wizard {
+  display: flex;
+  list-style: none;
+
+  &__step {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+
+    // connector line from the previous step (grey track + accent fill on top)
+    &:not(:first-child)::before,
+    &:not(:first-child)::after {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: calc(-50% + 22px);
+      right: calc(50% + 22px);
+      height: 2px;
+      border-radius: 2px;
+      background: var(--color-border-strong);
+    }
+    &:not(:first-child)::after {
+      background: var(--color-accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--transition-slow);
+    }
+    &--done::after,
+    &--current::after { transform: scaleX(1); }
+  }
+
+  &__dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--color-text-muted);
+    border: 2px solid var(--color-border-strong);
+    background: var(--color-primary-deep);
+    transition: transform var(--transition-base);
+  }
+
+  &__label { font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); }
+
+  &__step--done &__dot { color: #fff; border-color: transparent; background: var(--grad-success); }
+  &__step--done &__label { color: var(--color-text-secondary); }
+
+  &__step--current &__dot {
+    color: #fff;
+    border-color: transparent;
+    background: var(--grad-accent);
+    box-shadow: var(--shadow-glow-accent);
+    transform: scale(1.08);
+
+    // soft ring that pulses outwards
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 2px solid var(--color-accent);
+      animation: ring 2s var(--ease-out) infinite;
+    }
+  }
+  &__step--current &__label { color: #fff; }
+}
+
+@keyframes ring {
+  from { opacity: 0.8; transform: scale(0.85); }
+  to { opacity: 0; transform: scale(1.35); }
+}
+
+// ── Chosen file ──
+.file {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
 
-  &__info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
-  &__icon { font-size: 2rem; }
-  &__name { font-weight: 600; font-size: 0.938rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  &__meta { font-size: 0.813rem; color: var(--color-text-secondary); }
-  &__remove {
-    width: 32px; height: 32px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-    color: var(--color-text-secondary);
-    transition: all var(--transition-fast);
-    &:hover { background: rgba(163,45,45,0.2); color: #E05555; }
+  &__thumb {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    color: var(--color-accent-bright);
+    background: rgba(55, 138, 221, 0.16);
+
+    img { width: 100%; height: 100%; object-fit: cover; }
+    &--pdf { color: #f08a8a; background: rgba(224, 85, 85, 0.15); }
+  }
+
+  &__ext { position: absolute; bottom: 5px; font-size: 0.55rem; font-weight: 800; letter-spacing: 0.06em; }
+  &__info { flex: 1; min-width: 0; }
+  &__name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  &__chip {
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #6cb0f0;
+    background: rgba(55, 138, 221, 0.2);
+  }
+
+  &__remove { flex: none; width: 44px; height: 44px; }
+}
+
+// ── Settings cards (side by side on tablets / PCs) ──
+.settings {
+  display: grid;
+  gap: 16px;
+
+  @media (min-width: 768px) { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+
+.opt {
+  &__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    color: var(--color-accent-bright);
+    background: rgba(55, 138, 221, 0.16);
+  }
+
+  &__title { font-size: 1rem; font-weight: 700; }
+  &__body { margin-bottom: 0; }
+
+  &__note {
+    margin-top: 12px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+
+    &--auto {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #3fd1a1;
+    }
+  }
+
+  &__body &__note { margin-top: 0; }
+  &__upsell { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.85rem; font-weight: 600; }
+}
+
+// Password box with the eye button inside it
+.pw {
+  position: relative;
+
+  &__input { padding-right: 54px; }
+
+  &__toggle {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    &:active { transform: translateY(-50%) scale(0.92); }
   }
 }
 
-.config-section {
-  &__title { font-size: 0.938rem; font-weight: 600; margin-bottom: 12px; }
-  &__note { font-size: 0.875rem; color: var(--color-text-secondary); }
-}
+// Expiry chips: the chosen one fills with the accent gradient and glows
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.expiry-options {
-  display: flex;
-  flex-wrap: wrap; // PRO has 5 choices; wrap to 2 rows on a 375px phone
-  gap: 8px;
-}
-
-.expiry-btn {
-  flex: 1 1 28%;
-  padding: 10px;
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
+.chip {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-text-secondary);
-  background: rgba(255,255,255,0.05);
-  border: 1px solid var(--color-border);
-  transition: all var(--transition-fast);
+  transition: transform var(--transition-fast), color var(--transition-fast);
 
-  &:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  // gradient fill as a layer, so only its opacity/scale animate
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--grad-accent);
+    box-shadow: var(--shadow-glow-accent);
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity var(--transition-base), transform var(--dur-base) var(--ease-spring);
+  }
 
-  &--active {
-    background: rgba(55,138,221,0.15);
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+  @media (hover: hover) { &:hover { color: #fff; } }
+  &:active { transform: scale(0.95); }
+
+  &--on {
+    color: #fff;
+    &::before { opacity: 1; transform: none; }
   }
 }
 
-.progress-section {
-  text-align: center;
-  padding: 32px 24px;
+// ── CTA: sticky glass bar on phones (above the bottom nav), plain on PCs ──
+.cta__hint { margin-top: 6px; text-align: center; font-size: 0.75rem; color: var(--color-text-muted); }
 
-  &__status { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
-  &__icon { font-size: 1.5rem; }
-  &__text { font-size: 1.125rem; font-weight: 600; }
+@media (max-width: 767.98px) {
+  .cta {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 18px);
+    width: calc(100% - 32px);
+    padding: 10px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border-strong);
+    background: var(--glass-bg-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-50%);
+    animation: cta-in var(--dur-slow) var(--ease-out) both;
+  }
 }
 
-.form-error-banner {
-  background: rgba(163,45,45,0.15);
-  border: 1px solid rgba(163,45,45,0.3);
-  color: #E05555;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-}
+@keyframes cta-in { from { opacity: 0; transform: translate(-50%, 24px); } }

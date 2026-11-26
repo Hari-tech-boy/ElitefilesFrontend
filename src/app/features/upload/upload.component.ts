@@ -8,7 +8,8 @@ import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinute
 import { dailyUsage } from '../../state/share/share.state';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DragDropZoneComponent } from '../../shared/components/drag-drop-zone/drag-drop-zone.component';
-import { ProgressBarComponent } from '../../shared/components/progress-bar/progress-bar.component';
+import { ProcessingStatusComponent, ProcessStep } from './components/processing-status/processing-status.component';
+import { formatDurationText } from '../../shared/utils/format-duration';
 import { showToast } from '../../shared/components/toast/toast.component';
 import { DailyUsage } from '../../core/models/share.model';
 import {
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProgressBarComponent],
+  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -93,6 +94,95 @@ export class UploadComponent implements OnInit {
     }
   });
 
+  // ── UI-only helpers for the redesigned page (no effect on the upload itself) ──
+
+  // Show / hide the PRO custom password (hidden by default, like any password box)
+  showPassword = signal(false);
+
+  // Top 3-step indicator: 1 Choose file → 2 Settings → 3 Share (success page)
+  currentStep = computed(() => (this.file() ? 2 : 1));
+  readonly wizardSteps = ['Choose file', 'Settings', 'Share'];
+
+  // FREE usage bar: how full today's quota is (0–100) and whether it is used up
+  usagePct = computed(() => {
+    const u = this.usage();
+    if (!u || !u.daily_limit) return 0;
+    return Math.min(100, Math.round((u.daily_used / u.daily_limit) * 100));
+  });
+  limitReached = computed(() => !this.isPro() && (this.usage()?.remaining ?? 1) <= 0);
+
+  // "Deleted from our server after 10 min" line under the expiry chips
+  expiryText = computed(() => formatDurationText(this.expiry() * 60));
+
+  // Small thumbnail for image files, made in the browser only (never uploaded
+  // separately). The object URL is freed when the file changes or the page closes.
+  previewUrl = signal<string | null>(null);
+  private makePreview = effect((onCleanup) => {
+    const f = this.file();
+    if (!f || !this.isImage()) { this.previewUrl.set(null); return; }
+    const url = URL.createObjectURL(f);
+    this.previewUrl.set(url);
+    onCleanup(() => URL.revokeObjectURL(url));
+  });
+
+  // While the server works (stage PROTECTING) we cannot see its exact step, so
+  // a gentle timer lights up the next server step in the order the server
+  // really runs them (convert → encrypt → create link). It only ever marks
+  // them as "working" — never "done": a tick appears on a server step only
+  // when the server answers (DONE). We never claim encryption has finished
+  // before it actually has.
+  private serverTick = signal(0);
+  private tickWhileProtecting = effect((onCleanup) => {
+    if (this.stage() !== 'PROTECTING') { this.serverTick.set(0); return; }
+    const id = setInterval(() => this.serverTick.update(n => n + 1), 1100);
+    onCleanup(() => clearInterval(id));
+  });
+
+  // Steps shown while uploading, each marked done / active / pending from stage()
+  processSteps = computed((): ProcessStep[] => {
+    const steps = [
+      { key: 'upload', label: 'Uploading' },
+      ...(this.isImage() ? [{ key: 'convert', label: 'Converting to PDF' }] : []),
+      { key: 'encrypt', label: 'Encrypting with AES-256' },
+      { key: 'link', label: 'Creating your secure link' },
+    ];
+    const last = steps.length - 1;
+    let active = 0;
+    switch (this.stage()) {
+      case 'UPLOADING': active = 0; break;
+      case 'CONVERTING': active = 1; break;
+      case 'PROTECTING': active = Math.min(1 + this.serverTick(), last); break;
+      case 'DONE': active = steps.length; break;
+    }
+    const serverWorking = this.stage() === 'PROTECTING';
+    return steps.map((s, i) => {
+      let state: ProcessStep['state'];
+      if (serverWorking && i > 0) {
+        // upload is done; server steps up to the timer's position are "working"
+        state = i <= active ? 'active' : 'pending';
+      } else {
+        state = i < active ? 'done' : i === active ? 'active' : 'pending';
+      }
+      return { ...s, state };
+    });
+  });
+
+  // Big title above the shield while the upload runs
+  processingTitle = computed(() => {
+    switch (this.stage()) {
+      case 'UPLOADING': return 'Uploading your file';
+      case 'CONVERTING': return 'Turning your image into a PDF';
+      case 'PROTECTING': return 'Locking your document';
+      case 'DONE': return 'All set! Opening your link';
+      default: return '';
+    }
+  });
+
+  /** Eye button on the PRO password box. */
+  togglePassword(): void {
+    this.showPassword.update(v => !v);
+  }
+
   ngOnInit(): void {
     resetUploadState();
     // Clear any usage left from an earlier visit (or another account), then
@@ -137,6 +227,8 @@ export class UploadComponent implements OnInit {
     this.router.navigate(['/dashboard']);
   }
 
+  // Not used by the page any more (the shared app header has Logout), kept so
+  // nothing that may call it breaks.
   logout(): void {
     import('../../core/services/auth.service').then(m => {
       const authService = inject(m.AuthService);

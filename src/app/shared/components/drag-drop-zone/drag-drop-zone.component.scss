@@ -1,44 +1,105 @@
+// EliteFiles | Drop zone — dashed glass area, glows when a file is dragged over
+:host { display: block; }
+
 .dropzone {
-  border: 2px dashed var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: 48px 24px;
-  text-align: center;
-  cursor: pointer;
-  transition: all var(--transition-base);
-  background: rgba(255, 255, 255, 0.02);
-  min-height: 220px;
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 300px;
+  padding: 32px 20px 28px;
+  text-align: center;
+  cursor: pointer;
+  border: 2px dashed var(--color-border-accent);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--inner-highlight);
+  transition: transform var(--transition-base), border-color var(--transition-base);
 
-  &:hover {
-    border-color: var(--color-accent);
-    background: rgba(55, 138, 221, 0.05);
+  // Accent glow lives on a pseudo-element: only its opacity animates (cheap)
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(120% 80% at 50% 0%, rgba(55, 138, 221, 0.28), transparent 70%);
+    box-shadow: 0 0 0 4px rgba(55, 138, 221, 0.18), var(--shadow-glow-accent);
+    opacity: 0;
+    transition: opacity var(--transition-base);
   }
+
+  @media (hover: hover) {
+    &:hover { border-color: var(--color-accent); }
+    &:hover::after { opacity: 0.55; }
+    &:hover .dropzone__pill { transform: translateY(-2px); }
+  }
+
+  &:active { transform: scale(0.99); }
 
   &--active {
-    border-color: var(--color-accent);
-    background: rgba(55, 138, 221, 0.1);
-    transform: scale(1.01);
+    border-style: solid;
+    border-color: var(--color-accent-bright);
+    transform: scale(1.02);
+    &::after { opacity: 1; }
   }
 
-  &__content { pointer-events: none; }
+  @media (min-width: 768px) {
+    min-height: 320px;
+    padding: 40px 32px 32px;
+  }
 
-  &__icon {
-    font-size: 3rem;
-    margin-bottom: 12px;
+  // Content does not catch pointer events, so dragleave does not flicker
+  &__content {
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
   &__title {
-    font-size: 1.125rem;
-    font-weight: 600;
+    margin-top: 18px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--color-text-primary);
-    margin-bottom: 8px;
   }
 
   &__formats {
-    font-size: 0.813rem;
-    color: var(--color-text-muted);
-    letter-spacing: 0.05em;
+    margin-top: 4px;
+    max-width: 30ch;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+  }
+
+  &__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: var(--radius-pill);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--grad-accent);
+    box-shadow: var(--shadow-glow-accent), var(--inner-highlight);
+    transition: transform var(--transition-base);
+  }
+
+  &__error {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(163, 45, 45, 0.18);
+    border: 1px solid rgba(224, 85, 85, 0.35);
+    color: #ffb4b4;
+    font-size: 0.875rem;
+    animation: shake 0.45s var(--ease-out);
   }
 }

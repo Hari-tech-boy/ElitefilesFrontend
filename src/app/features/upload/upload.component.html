@@ -1,102 +1,185 @@
-<div class="upload-page">
-  <!-- Header -->
-  <header class="upload-header">
-    <h1 class="upload-header__logo">🔒 EliteFiles</h1>
-    <div class="upload-header__actions">
-      <a routerLink="/dashboard" class="upload-header__link">Dashboard</a>
-      @if (!isPro()) {
-        <a routerLink="/pricing" class="badge badge--pro">Go Pro</a>
-      }
-    </div>
-  </header>
+<!-- EliteFiles | Upload page. The shared app header (logo, nav, logout) is drawn by AppComponent. -->
+<div class="page upload" [class.upload--form]="stage() === 'IDLE' || stage() === 'ERROR'">
+  @if (stage() === 'IDLE' || stage() === 'ERROR') {
 
-  <div class="upload-content">
-    @if (stage() === 'IDLE' || stage() === 'ERROR') {
-      <!-- Daily usage -->
-      @if (usage(); as u) {
-        <div class="usage-bar">
-          <span class="usage-bar__text">
-            @if (isPro()) { Unlimited shares } @else { {{ u.daily_used }} of {{ u.daily_limit }} free shares used today }
-          </span>
-          @if (!isPro()) {
-            <div class="usage-bar__track">
-              <div class="usage-bar__fill" [style.width.%]="(u.daily_used / u.daily_limit) * 100"></div>
-            </div>
-          }
-        </div>
-      }
+    <!-- Title -->
+    <header class="intro rise">
+      <h1 class="page-title">Share a <span class="gradient-text">document</span></h1>
+      <p class="page-subtitle">Encrypted, view-only, deleted automatically</p>
+    </header>
 
-      <!-- Drop zone -->
-      @if (!file()) {
-        <app-drag-drop-zone (fileSelected)="onFileSelected($event)" />
-      } @else {
-        <!-- File preview -->
-        <div class="file-preview card">
-          <div class="file-preview__info">
-            <span class="file-preview__icon">📄</span>
-            <div>
-              <p class="file-preview__name">{{ file()!.name }}</p>
-              <p class="file-preview__meta">{{ fileSize() }}</p>
-            </div>
-            @if (isImage()) {
-              <span class="badge badge--opened">Image → PDF</span>
+    <!-- Today's usage: FREE shows "x of y" + bar, PRO shows unlimited -->
+    @if (usage(); as u) {
+      <div class="usage rise" style="--i: 1" [class.usage--full]="limitReached()" role="status">
+        @if (isPro()) {
+          <span class="badge badge--pro">Pro</span>
+          <span class="usage__text">Unlimited shares</span>
+        } @else {
+          <div class="usage__row">
+            <span class="usage__text"><strong>{{ u.daily_used }}</strong> of {{ u.daily_limit }} shares used today</span>
+            @if (limitReached()) {
+              <a routerLink="/pricing" class="usage__link">Go Pro</a>
             }
           </div>
-          <button class="file-preview__remove" (click)="removeFile()">✕</button>
-        </div>
-      }
+          <div class="usage__track" aria-hidden="true">
+            <div class="usage__fill" [style.width.%]="usagePct()"></div>
+          </div>
+        }
+      </div>
+    }
 
-      <!-- Password section -->
-      <div class="config-section card">
-        <h3 class="config-section__title">Password</h3>
+    <!-- 3-step indicator -->
+    <ol class="wizard rise" style="--i: 2" aria-label="Steps">
+      @for (label of wizardSteps; track label; let i = $index) {
+        <li
+          class="wizard__step"
+          [class.wizard__step--done]="i + 1 < currentStep()"
+          [class.wizard__step--current]="i + 1 === currentStep()"
+          [attr.aria-current]="i + 1 === currentStep() ? 'step' : null"
+        >
+          <span class="wizard__dot">
+            @if (i + 1 < currentStep()) {
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            } @else { {{ i + 1 }} }
+          </span>
+          <span class="wizard__label">{{ label }}</span>
+        </li>
+      }
+    </ol>
+
+    <!-- Step 1: drop zone, or the chosen file -->
+    @if (!file()) {
+      <app-drag-drop-zone class="rise" style="--i: 3" (fileSelected)="onFileSelected($event)" />
+    } @else {
+      <div class="file card pop">
+        <div class="file__thumb" [class.file__thumb--pdf]="!isImage()" aria-hidden="true">
+          @if (previewUrl(); as src) {
+            <img [src]="src" alt="" width="52" height="52" />
+          } @else if (isImage()) {
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
+            <span class="file__ext">PDF</span>
+          }
+        </div>
+        <div class="file__info">
+          <p class="file__name" [title]="file()!.name">{{ file()!.name }}</p>
+          <p class="file__meta">
+            <span>{{ fileSize() }}</span>
+            @if (isImage()) { <span class="file__chip">Image → PDF</span> }
+          </p>
+        </div>
+        <button type="button" class="icon-btn file__remove" (click)="removeFile()" aria-label="Remove this file">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    }
+
+    <!-- Step 2: settings -->
+    <div class="settings">
+
+      <!-- Password -->
+      <section class="card opt rise" style="--i: 4" aria-labelledby="pw-title">
+        <div class="opt__head">
+          <span class="opt__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+          </span>
+          <h2 id="pw-title" class="opt__title">Password</h2>
+        </div>
+
         @if (isPro()) {
-          <div class="form-group">
-            <input class="form-input" type="text"
-              placeholder="Custom password ({{ passwordMin }}+ characters) or leave empty"
-              [attr.maxlength]="passwordMax"
-              [ngModel]="password()" (ngModelChange)="password.set($event)" />
+          <div class="form-group opt__body">
+            <label class="form-label" for="upload-password">Custom password (optional)</label>
+            <div class="pw">
+              <input
+                id="upload-password"
+                class="form-input pw__input"
+                [class.form-input--error]="!!passwordError()"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="{{ passwordMin }}+ characters, or leave empty"
+                [attr.maxlength]="passwordMax"
+                [attr.aria-invalid]="!!passwordError()"
+                aria-describedby="pw-help"
+                [ngModel]="password()" (ngModelChange)="password.set($event)" />
+              <button
+                type="button"
+                class="icon-btn pw__toggle"
+                (click)="togglePassword()"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [class.is-on]="showPassword()"
+              >
+                @if (showPassword()) {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.5 6.6C3.9 8.3 2.5 12 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 4.4-1.1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                }
+              </button>
+            </div>
             @if (passwordError()) {
-              <p class="form-error">{{ passwordError() }}</p>
+              <p id="pw-help" class="form-error" role="alert">{{ passwordError() }}</p>
             } @else {
-              <p class="config-section__note">Leave empty and we will generate a secure one</p>
+              <p id="pw-help" class="opt__note">Leave empty and we will create a strong one. You can share it with the shop separately.</p>
             }
           </div>
         } @else {
-          <p class="config-section__note">🔐 A secure password will be auto-generated for you</p>
+          <p class="opt__note opt__note--auto">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            A strong password is created for you
+          </p>
+          <a routerLink="/pricing" class="opt__upsell">Want your own password? Go Pro</a>
         }
-      </div>
+      </section>
 
-      <!-- Expiry selector -->
-      <div class="config-section card">
-        <h3 class="config-section__title">Auto-delete after</h3>
-        <div class="expiry-options">
+      <!-- Expiry -->
+      <section class="card opt rise" style="--i: 5" aria-labelledby="exp-title">
+        <div class="opt__head">
+          <span class="opt__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></svg>
+          </span>
+          <h2 id="exp-title" class="opt__title">Auto-delete after</h2>
+        </div>
+        <div class="chips" role="group" aria-labelledby="exp-title">
           @for (opt of expiryOptions(); track opt.minutes) {
             <button
-              class="expiry-btn"
-              [class.expiry-btn--active]="expiry() === opt.minutes"
+              type="button"
+              class="chip"
+              [class.chip--on]="expiry() === opt.minutes"
+              [attr.aria-pressed]="expiry() === opt.minutes"
               (click)="onExpiryChange(opt.minutes)"
             >{{ opt.label }}</button>
           }
         </div>
-      </div>
+        <p class="opt__note" aria-live="polite">The file is deleted from our server {{ expiryText() }} after you share it.</p>
+      </section>
+    </div>
 
-      <!-- Upload button -->
-      @if (stage() === 'ERROR') {
-        <div class="form-error-banner">{{ error() || 'Upload failed. Please try again.' }}</div>
-      }
-      <app-button (click)="onUpload()" [disabled]="!file()">🚀 Protect and Share</app-button>
-
-    } @else {
-      <!-- Upload progress -->
-      <div class="progress-section card">
-        <div class="progress-section__status">
-          <span class="progress-section__icon">
-            @if (stage() === 'DONE') { ✅ } @else { ⏳ }
-          </span>
-          <span class="progress-section__text">{{ stageText() }}</span>
-        </div>
-        <app-progress-bar [progress]="progress()" />
-      </div>
+    <!-- Server / upload error -->
+    @if (stage() === 'ERROR') {
+      <div class="form-error-banner error rise" role="alert">{{ error() || 'Upload failed. Please try again.' }}</div>
     }
-  </div>
+
+    <!-- Call to action: sticky glass bar on phones, normal button on bigger screens -->
+    <div class="cta">
+      <app-button (click)="onUpload()" [disabled]="!file()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+        Protect &amp; Share
+      </app-button>
+      @if (!file()) {
+        <p class="cta__hint">Choose a file to continue</p>
+      }
+    </div>
+
+  } @else {
+
+    <!-- Working: shield locks while the steps tick off (display only, logic is in this page) -->
+    <app-processing-status
+      [heading]="processingTitle()"
+      [status]="stageText()"
+      [steps]="processSteps()"
+      [progress]="progress()"
+    />
+  }
 </div>

@@ -1,48 +1,68 @@
-<div class="login-page">
-  <div class="login-card card">
-    <div class="login-card__header">
-      <h1 class="login-card__logo">🔒 EliteFiles</h1>
-      <p class="login-card__subtitle">Sign in to share securely</p>
+<!-- Sign-in page: brand panel + form card. Phone = one column, desktop = two. -->
+<div class="auth">
+  <app-auth-brand class="auth__brand" />
+
+  <section class="auth__panel" aria-labelledby="login-heading">
+    <div class="auth__card card rise" style="--i: 4">
+      <h2 id="login-heading" class="auth__heading">Welcome back</h2>
+      <p class="auth__hint">Sign in to send your next document safely.</p>
+
+      <form (ngSubmit)="onLogin()" class="auth__form" novalidate>
+        @if (errorMessage()) {
+          <div class="form-error-banner animate-shake" role="alert">{{ errorMessage() }}</div>
+        }
+
+        <div class="form-group">
+          <label class="form-label" for="email">Email</label>
+          <input
+            id="email"
+            class="form-input"
+            type="email"
+            inputmode="email"
+            placeholder="you@example.com"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            name="email"
+            autocomplete="email"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="pw">
+            <input
+              id="password"
+              class="form-input"
+              [type]="showPassword() ? 'text' : 'password'"
+              placeholder="Enter your password"
+              [ngModel]="password()"
+              (ngModelChange)="password.set($event)"
+              name="password"
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="pw__eye"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [class.is-on]="showPassword()"
+              aria-controls="password"
+            >
+              @if (showPassword()) {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.5-.6 4.9-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+              } @else {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              }
+            </button>
+          </div>
+        </div>
+
+        <app-button type="submit" [loading]="loading()">Sign in</app-button>
+      </form>
     </div>
 
-    <form (ngSubmit)="onLogin()" class="login-card__form">
-      @if (errorMessage()) {
-        <div class="form-error-banner animate-shake">{{ errorMessage() }}</div>
-      }
-
-      <div class="form-group">
-        <label class="form-label" for="email">Email</label>
-        <input
-          id="email"
-          class="form-input"
-          type="email"
-          placeholder="your@email.com"
-          [ngModel]="email()"
-          (ngModelChange)="email.set($event)"
-          name="email"
-          autocomplete="email"
-        />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="password">Password</label>
-        <input
-          id="password"
-          class="form-input"
-          type="password"
-          placeholder="Enter password"
-          [ngModel]="password()"
-          (ngModelChange)="password.set($event)"
-          name="password"
-          autocomplete="current-password"
-        />
-      </div>
-
-      <app-button type="submit" [loading]="loading()">Sign in</app-button>
-    </form>
-
-    <p class="login-card__footer">
-      Don't have an account? <a routerLink="/register">Create one</a>
+    <p class="auth__switch rise" style="--i: 5">
+      New to EliteFiles? <a routerLink="/register">Create a free account</a>
     </p>
-  </div>
+  </section>
 </div>

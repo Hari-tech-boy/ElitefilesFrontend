@@ -1,11 +1,12 @@
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, effect, untracked, OnInit, DestroyRef } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ShareService } from '../../../core/services/share.service';
 import { SocketService, ShareEndReason } from '../../../core/services/socket.service';
 import { authUser, accessToken } from '../../../state/auth/auth.state';
 import { takeLastShare } from '../../../state/upload/upload.state';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
-import { CountdownTimerComponent } from '../../../shared/components/countdown-timer/countdown-timer.component';
+import { CountdownRingComponent } from '../../../shared/components/countdown-ring/countdown-ring.component';
+import { Shield3dComponent, ShieldState } from '../../../shared/components/shield-3d/shield-3d.component';
 import { showToast } from '../../../shared/components/toast/toast.component';
 import { ShareStatus, ShareResult } from '../../../core/models/share.model';
 import { formatDurationText } from '../../../shared/utils/format-duration';
@@ -13,7 +14,7 @@ import { formatDurationText } from '../../../shared/utils/format-duration';
 @Component({
   selector: 'app-share-success',
   standalone: true,
-  imports: [RouterLink, ButtonComponent, CountdownTimerComponent],
+  imports: [RouterLink, ButtonComponent, CountdownRingComponent, Shield3dComponent],
   templateUrl: './share-success.component.html',
   styleUrl: './share-success.component.scss',
 })
@@ -52,6 +53,39 @@ export class ShareSuccessComponent implements OnInit {
     const at = this.expiresAtMs();
     return at === null ? 0 : Math.max(0, Math.floor((at - this.now()) / 1000));
   });
+
+  // ── UI-only helpers for the redesigned page ────────────────────────────────
+  // Largest "seconds left" we have seen. The countdown ring uses it as its full
+  // length so it starts full and drains, even though the page never got the
+  // original duration from the upload response.
+  private maxSeenSeconds = signal(0);
+  // Ring length: the share's full duration if the server told us
+  // (expiryMinutes), else the largest value seen so far.
+  // Once the server tells us the share's real length (expiryMinutes), use it:
+  // the largest value seen can be too big if the phone's clock is off. Until
+  // then, the largest value seen is the best guess.
+  ringTotal = computed(() => {
+    const minutes = this.status()?.expiryMinutes;
+    return minutes ? minutes * 60 : this.maxSeenSeconds();
+  });
+
+  // Hero shield: closed lock while the share lives, cracked/dimmed once ended
+  shieldState = computed<ShieldState>(() => (this.ended() ? 'ended' : 'locked'));
+
+  // Views so far (0 until the print shop opens it)
+  viewCount = computed(() => this.status()?.viewCount ?? 0);
+  viewLabel = computed(() => {
+    const n = this.viewCount();
+    return n === 1 ? '1 view' : `${n} views`;
+  });
+
+  constructor() {
+    // Remember the biggest timeRemaining() value (see maxSeenSeconds above)
+    effect(() => {
+      const t = this.timeRemaining();
+      if (t > untracked(this.maxSeenSeconds)) this.maxSeenSeconds.set(t);
+    });
+  }
 
   shareUrl = computed(() => {
     const r = this.result();
@@ -142,6 +176,9 @@ export class ShareSuccessComponent implements OnInit {
     }
   }
 
+  /**
+   * What: copies the password or link, flips that copy button to "Copied" for 2 s.
+   */
   async copyToClipboard(text: string, type: 'password' | 'link'): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
@@ -153,6 +190,10 @@ export class ShareSuccessComponent implements OnInit {
     }
   }
 
+  /**
+   * What: "Delete now" — asks to confirm, then revokes the share on the server
+   * (file deleted, link dead) and goes back to the dashboard.
+   */
   async onRevoke(): Promise<void> {
     if (!confirm('Delete this file now? This cannot be undone.')) return;
     this.revoking.set(true);

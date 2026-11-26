@@ -1,54 +1,222 @@
-.register-page {
+// ============================================================================
+// Register page layout. Same shell as login.component.scss (phone: one
+// column, desktop >=900px: brand left, form right) plus the +91 mobile
+// field, the strength meter and the live password checklist.
+// ============================================================================
+
+// Full-height page, content centred. Bottom padding respects the iPhone bar.
+.auth {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px;
-  background: linear-gradient(135deg, #0a1f33 0%, #0F2942 50%, #132e4a 100%);
-}
-
-.register-card {
+  gap: 26px;
   width: 100%;
-  max-width: 420px;
-  animation: fadeIn 0.4s ease;
+  max-width: 452px;
+  margin: 0 auto;
+  padding: 32px 16px calc(28px + var(--safe-bottom));
 
-  &__header { text-align: center; margin-bottom: 28px; }
-  &__logo { font-size: 1.75rem; font-weight: 800; margin-bottom: 8px; }
-  &__subtitle { color: var(--color-text-secondary); font-size: 0.938rem; }
-  &__form { display: flex; flex-direction: column; gap: 4px; }
-  &__footer {
-    text-align: center;
-    margin-top: 24px;
-    font-size: 0.875rem;
+  &__panel { width: 100%; }
+
+  &__card {
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg), var(--inner-highlight);
+  }
+
+  &__heading {
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  &__hint {
+    margin: 2px 0 20px;
     color: var(--color-text-secondary);
+    font-size: 0.9rem;
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+
+    .form-error-banner { margin-bottom: 16px; }
+    app-button { display: block; margin-top: 6px; }
+  }
+
+  &__switch {
+    margin-top: 18px;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+
+    a {
+      display: inline-block;
+      padding: 10px 4px; // 44px tall tap area
+      font-weight: 700;
+    }
+  }
+
+  // Desktop: two columns, brand on the left
+  @media (min-width: 900px) {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 72px;
+    max-width: 1040px;
+    padding: 48px 32px;
+
+    &__card { padding: 32px; }
   }
 }
 
-.form-error-banner {
-  background: rgba(163, 45, 45, 0.15);
-  border: 1px solid rgba(163, 45, 45, 0.3);
-  color: #E05555;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  margin-bottom: 8px;
+// Password field with the show/hide eye button inside it
+.pw {
+  position: relative;
+
+  .form-input { padding-right: 54px; }
+
+  &__eye {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    transition: color var(--transition-fast), background var(--transition-fast);
+
+    &:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    &.is-on { color: var(--color-accent-bright); }
+
+    svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
 }
 
-.strength-bar {
-  height: 4px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  overflow: hidden;
-  margin-top: 4px;
+.opt { font-weight: 500; color: var(--color-text-muted); }
+.help { font-size: 0.78rem; color: var(--color-text-muted); }
 
-  &__fill {
-    height: 100%;
+// Mobile field: fixed "+91" box on the left of the input
+.tel {
+  position: relative;
+
+  &__cc {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    transform: translateY(-50%);
+    padding-right: 10px;
+    border-right: 1px solid var(--color-border-strong);
+    color: var(--color-text-secondary);
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .form-input { padding-left: 64px; }
+}
+
+// Strength meter: three bars light up one by one (scaleX only = cheap)
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+
+  i {
+    flex: 1;
+    max-width: 56px;
+    height: 4px;
     border-radius: 2px;
-    transition: width 0.3s ease, background 0.3s ease;
+    background: rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--meter, transparent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--transition-base);
+    }
+  }
+
+  span { margin-left: auto; font-size: 0.75rem; font-weight: 700; }
+
+  &[data-level='1'] { --meter: var(--color-danger-bright); i:nth-child(-n + 1)::after { transform: none; } }
+  &[data-level='2'] { --meter: var(--color-warning); i:nth-child(-n + 2)::after { transform: none; } }
+  &[data-level='3'] { --meter: #3fd1a1; i::after { transform: none; } }
+}
+
+// Password checklist: grey circle -> green tick as each rule is met
+.rules {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    transition: color var(--transition-fast);
+
+    &.ok { color: #3fd1a1; }
   }
 }
 
-.strength-label {
-  font-size: 0.75rem;
-  font-weight: 500;
+.tick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border-strong);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+
+  svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity var(--transition-fast), transform var(--dur-base) var(--ease-spring);
+  }
+
+  .ok & {
+    background: var(--color-success);
+    border-color: var(--color-success);
+
+    svg { opacity: 1; transform: none; }
+  }
+}
+
+// Text only screen readers hear ("done" / "not yet")
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

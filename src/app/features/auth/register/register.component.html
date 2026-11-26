@@ -1,50 +1,93 @@
-<div class="register-page">
-  <div class="register-card card">
-    <div class="register-card__header">
-      <h1 class="register-card__logo">🔒 EliteFiles</h1>
-      <p class="register-card__subtitle">Create your secure account</p>
+<!-- Sign-up page: brand panel + form card. Phone = one column, desktop = two. -->
+<div class="auth">
+  <app-auth-brand class="auth__brand" />
+
+  <section class="auth__panel" aria-labelledby="register-heading">
+    <div class="auth__card card rise" style="--i: 4">
+      <h2 id="register-heading" class="auth__heading">Create your free account</h2>
+      <p class="auth__hint">Takes a minute. Free plan: 3 secure shares a day.</p>
+
+      <form (ngSubmit)="onRegister()" class="auth__form" novalidate>
+        @if (errorMessage()) {
+          <div class="form-error-banner animate-shake" role="alert">{{ errorMessage() }}</div>
+        }
+
+        <div class="form-group">
+          <label class="form-label" for="name">Full name</label>
+          <input id="name" class="form-input" type="text" placeholder="e.g. Priya Sharma"
+            [ngModel]="name()" (ngModelChange)="name.set($event)" name="name" autocomplete="name" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-email">Email</label>
+          <input id="reg-email" class="form-input" type="email" inputmode="email" placeholder="you@example.com"
+            [ngModel]="email()" (ngModelChange)="email.set($event)" name="email" autocomplete="email" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="mobile">Mobile <span class="opt">(optional)</span></label>
+          <div class="tel" [class.tel--error]="mobileTouched() && mobileError()">
+            <span class="tel__cc" aria-hidden="true">+91</span>
+            <input id="mobile" class="form-input" type="tel" inputmode="numeric" placeholder="98765 43210"
+              maxlength="15"
+              [class.form-input--error]="mobileTouched() && mobileError()"
+              [attr.aria-invalid]="mobileTouched() && !!mobileError()"
+              aria-describedby="mobile-help"
+              [ngModel]="mobile()" (ngModelChange)="mobile.set($event)" (blur)="mobileTouched.set(true)"
+              name="mobile" autocomplete="tel-national" />
+          </div>
+          @if (mobileTouched() && mobileError()) {
+            <span id="mobile-help" class="form-error" role="alert">{{ mobileError() }}</span>
+          } @else {
+            <span id="mobile-help" class="help">For alerts later. We never share it.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-password">Password</label>
+          <div class="pw">
+            <input id="reg-password" class="form-input" [type]="showPassword() ? 'text' : 'password'"
+              placeholder="Create a strong password" aria-describedby="pw-rules"
+              [ngModel]="password()" (ngModelChange)="password.set($event)" name="password" autocomplete="new-password" />
+            <button type="button" class="pw__eye" (click)="togglePassword()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [class.is-on]="showPassword()" aria-controls="reg-password">
+              @if (showPassword()) {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.5-.6 4.9-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+              } @else {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              }
+            </button>
+          </div>
+
+          <!-- Strength meter: 3 segments, one per rule met -->
+          <div class="meter" [attr.data-level]="passwordStrength().level" aria-hidden="true">
+            <i></i><i></i><i></i>
+            @if (passwordStrength().level > 0) {
+              <span [style.color]="passwordStrength().color">{{ passwordStrength().label }}</span>
+            }
+          </div>
+
+          <!-- Live checklist of the backend password rules -->
+          <ul id="pw-rules" class="rules" aria-live="polite">
+            @for (r of passwordRules(); track r.label) {
+              <li [class.ok]="r.ok">
+                <span class="tick" aria-hidden="true">
+                  <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                </span>
+                {{ r.label }}
+                <span class="sr-only">{{ r.ok ? '(done)' : '(not yet)' }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <app-button type="submit" [loading]="loading()">Create account</app-button>
+      </form>
     </div>
 
-    <form (ngSubmit)="onRegister()" class="register-card__form">
-      @if (errorMessage()) {
-        <div class="form-error-banner animate-shake">{{ errorMessage() }}</div>
-      }
-
-      <div class="form-group">
-        <label class="form-label" for="name">Full name</label>
-        <input id="name" class="form-input" type="text" placeholder="John Doe"
-          [ngModel]="name()" (ngModelChange)="name.set($event)" name="name" autocomplete="name" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="reg-email">Email</label>
-        <input id="reg-email" class="form-input" type="email" placeholder="your@email.com"
-          [ngModel]="email()" (ngModelChange)="email.set($event)" name="email" autocomplete="email" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="mobile">Mobile (optional)</label>
-        <input id="mobile" class="form-input" type="tel" placeholder="+91 98765 43210"
-          [ngModel]="mobile()" (ngModelChange)="mobile.set($event)" name="mobile" autocomplete="tel" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="reg-password">Password</label>
-        <input id="reg-password" class="form-input" type="password" placeholder="Min 6 characters"
-          [ngModel]="password()" (ngModelChange)="password.set($event)" name="password" autocomplete="new-password" />
-        @if (passwordStrength().level > 0) {
-          <div class="strength-bar">
-            <div class="strength-bar__fill" [style.width.%]="passwordStrength().level * 33.3" [style.background]="passwordStrength().color"></div>
-          </div>
-          <span class="strength-label" [style.color]="passwordStrength().color">{{ passwordStrength().label }}</span>
-        }
-      </div>
-
-      <app-button type="submit" [loading]="loading()">Create account</app-button>
-    </form>
-
-    <p class="register-card__footer">
+    <p class="auth__switch rise" style="--i: 5">
       Already have an account? <a routerLink="/login">Sign in</a>
     </p>
-  </div>
+  </section>
 </div>

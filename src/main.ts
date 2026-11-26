@@ -9,7 +9,7 @@
 // ============================================================================
 import { inject, provideAppInitializer } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { AuthService } from './app/core/services/auth.service';
 import { AppComponent } from './app/app.component';
@@ -22,6 +22,9 @@ bootstrapApplication(AppComponent, {
     provideRouter(
       routes,
       withComponentInputBinding(),
+      // Every new page opens at the top (before, a page opened at the old
+      // page's scroll position); Back still returns to where you were.
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
       // Smooth cross-fade between pages (browsers without support just swap
       // pages instantly; styles.scss turns it off for "reduce motion" users)
       withViewTransitions({ skipInitialTransition: true }),

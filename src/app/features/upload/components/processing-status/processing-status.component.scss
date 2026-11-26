@@ -1,0 +1,90 @@
+// EliteFiles | Processing status — shield + step list + progress bar
+:host { display: block; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+  padding: 36px 20px 28px;
+  text-align: center;
+
+  &__title { margin-top: 22px; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
+  &__sub { margin-top: 4px; font-size: 0.875rem; color: var(--color-text-muted); }
+  &__steps { list-style: none; width: 100%; max-width: 320px; margin: 24px 0; text-align: left; }
+  &__bar { width: 100%; max-width: 360px; }
+}
+
+.wstep {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--color-text-muted);
+
+  // vertical line down to the next step
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 13px;
+    top: 36px;
+    bottom: -8px;
+    width: 2px;
+    background: var(--color-border-strong);
+  }
+
+  &__mark {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px dashed var(--color-border-strong);
+  }
+
+  &__label { font-size: 0.95rem; }
+
+  // in progress: a spinning arc around the circle
+  &--active {
+    color: #fff;
+    font-weight: 700;
+
+    .wstep__mark {
+      border: 2px solid rgba(55, 138, 221, 0.25);
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -2px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        border-top-color: var(--color-accent-bright);
+        animation: spin 0.8s linear infinite;
+      }
+    }
+  }
+
+  // done: green tick that pops in
+  &--done {
+    color: var(--color-text-secondary);
+    &::before { background: var(--color-success); }
+
+    .wstep__mark {
+      border: 0;
+      color: #fff;
+      background: var(--grad-success);
+      animation: pop var(--dur-slow) var(--ease-spring) both;
+    }
+  }
+}

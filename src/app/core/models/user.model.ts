@@ -17,7 +17,7 @@ export interface LoginDto {
 export interface RegisterDto {
   name: string;
   email: string;
-  mobile: string;
+  mobile?: string; // optional: the backend accepts a missing mobile
   password: string;
 }
 

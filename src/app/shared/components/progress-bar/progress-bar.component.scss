@@ -1,3 +1,6 @@
+// EliteFiles | Progress bar — gradient, glow, smooth growth
+:host { display: block; }
+
 .progress {
   display: flex;
   align-items: center;
@@ -5,29 +8,48 @@
 
   &__track {
     flex: 1;
-    height: 8px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 4px;
-    overflow: hidden;
+    height: 10px;
+    padding: 2px;
+    border-radius: var(--radius-pill);
+    background: rgba(10, 29, 49, 0.6);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--color-border);
   }
 
   &__fill {
+    position: relative;
+    overflow: hidden;
     height: 100%;
-    background: linear-gradient(90deg, #378ADD, #5BA3E8);
-    border-radius: 4px;
-    transition: width 0.3s ease;
+    min-width: 6px;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2f74c4, #4c9bea 60%, #7dbaf2);
+    box-shadow: 0 0 12px rgba(91, 163, 232, 0.6);
+    transition: width 450ms var(--ease-out), background var(--dur-base) var(--ease-out);
+
+    // moving light inside the fill
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      transform: translateX(-100%);
+      animation: progress-shine 1.6s var(--ease-in-out) infinite;
+    }
 
     &--done {
-      background: linear-gradient(90deg, #1D9E75, #28C98F);
+      background: linear-gradient(90deg, #178a66, #25b386 60%, #3fd1a1);
+      box-shadow: 0 0 12px rgba(63, 209, 161, 0.55);
+      &::after { animation: none; opacity: 0; }
     }
   }
 
   &__text {
-    font-size: 0.813rem;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    min-width: 36px;
+    min-width: 42px;
     text-align: right;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
     font-variant-numeric: tabular-nums;
   }
 }
+
+@keyframes progress-shine { to { transform: translateX(100%); } }
