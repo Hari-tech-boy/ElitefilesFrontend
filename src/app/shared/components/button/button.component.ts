@@ -18,7 +18,7 @@ import { Component, input } from '@angular/core';
   styleUrl: './button.component.scss',
 })
 export class ButtonComponent {
-  variant = input<'primary' | 'ghost' | 'danger'>('primary');
+  variant = input<'primary' | 'success' | 'ghost' | 'danger'>('primary');
   loading = input<boolean>(false);
   disabled = input<boolean>(false);
   type = input<'button' | 'submit'>('button');

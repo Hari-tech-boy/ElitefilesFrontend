@@ -1,41 +1,85 @@
 // ============================================================================
 // EliteFiles | Global Styles — Design System
 // ============================================================================
-// Mobile first — design for 375px
-// Dark navy theme — premium aesthetic
-// Inter font for modern typography
+// Mobile first (375px). Dark navy, glassy surfaces, soft depth.
+// Font: Inter Variable, self-hosted (angular.json styles) — no Google request,
+//       no render-blocking @import.
+// Motion: every animation uses the --ease-* / --dur-* tokens and is switched
+//       off for people who set "reduce motion" on their phone/PC (bottom).
+// Palette (CLAUDE.md): navy #0F2942, accent #378ADD, success #1D9E75,
+//       danger #A32D2D, warning #EF9F27, surface #1A3A5C.
 // ============================================================================
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 // ── Design tokens ────────────────────────────────────────────────────────────
 :root {
+  // Brand palette
   --color-primary: #0F2942;
+  --color-primary-deep: #0a1d31;
   --color-accent: #378ADD;
+  --color-accent-bright: #5ba3e8;
   --color-success: #1D9E75;
   --color-danger: #A32D2D;
+  --color-danger-bright: #E05555;
   --color-warning: #EF9F27;
   --color-surface: #1A3A5C;
   --color-surface-hover: #224a6e;
-  --color-text-primary: #FFFFFF;
-  --color-text-secondary: #7EB0E8;
-  --color-text-muted: #5a8ab5;
-  --color-border: rgba(255, 255, 255, 0.1);
-  --color-border-accent: rgba(55, 138, 221, 0.4);
-  --color-overlay: rgba(15, 41, 66, 0.85);
 
+  // Text
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #A9CBEF;
+  --color-text-muted: #6f97c0;
+
+  // Lines and overlays
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-border-accent: rgba(55, 138, 221, 0.45);
+  --color-overlay: rgba(10, 29, 49, 0.85);
+
+  // Glass surfaces (cards float over the animated background)
+  --glass-bg: linear-gradient(160deg, rgba(34, 74, 110, 0.72) 0%, rgba(26, 58, 92, 0.6) 100%);
+  --glass-bg-strong: linear-gradient(160deg, rgba(40, 84, 124, 0.9) 0%, rgba(26, 58, 92, 0.85) 100%);
+  --glass-blur: blur(14px) saturate(140%);
+
+  // Gradients
+  --grad-accent: linear-gradient(135deg, #4c9bea 0%, #2f74c4 100%);
+  --grad-success: linear-gradient(135deg, #25b386 0%, #178a66 100%);
+  --grad-danger: linear-gradient(135deg, #c03a3a 0%, #8f2525 100%);
+  --grad-pro: linear-gradient(135deg, #EF9F27 0%, #F5C451 100%);
+  --grad-text: linear-gradient(120deg, #ffffff 0%, #a9cbef 60%, #5ba3e8 100%);
+
+  // Shape
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+  // Depth
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.38);
+  --shadow-glow-accent: 0 8px 28px rgba(55, 138, 221, 0.38);
+  --shadow-glow-success: 0 8px 28px rgba(29, 158, 117, 0.38);
+  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
+  // Motion
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       // smooth stop (most UI)
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); // tiny overshoot (pops)
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 150ms;
+  --dur-base: 260ms;
+  --dur-slow: 480ms;
+  --transition-fast: var(--dur-fast) var(--ease-out);
+  --transition-base: var(--dur-base) var(--ease-out);
+  --transition-slow: var(--dur-slow) var(--ease-out);
+
+  // Layout
+  --header-h: 60px;
+  --bottom-nav-h: 64px;
+  --page-max: 720px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: dark;
 }
 
 // ── Reset ────────────────────────────────────────────────────────────────────
@@ -51,25 +95,58 @@ html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-primary);
+  background: var(--color-primary-deep);
   color: var(--color-text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: 'cv11', 'ss01'; // friendlier digits for countdowns
   line-height: 1.6;
   min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
 }
 
+// ── Animated background ("aurora") ───────────────────────────────────────────
+// Two soft colour blobs drifting slowly behind everything. Only `transform`
+// animates, so the GPU handles it and it stays smooth on budget phones.
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  pointer-events: none;
+  will-change: transform;
+}
+body::before {
+  top: -30vmax;
+  left: -25vmax;
+  background: radial-gradient(circle, rgba(55, 138, 221, 0.55) 0%, transparent 65%);
+  animation: aurora-a 22s var(--ease-in-out) infinite alternate;
+}
+body::after {
+  bottom: -35vmax;
+  right: -30vmax;
+  background: radial-gradient(circle, rgba(29, 158, 117, 0.35) 0%, transparent 65%);
+  animation: aurora-b 28s var(--ease-in-out) infinite alternate;
+}
+@keyframes aurora-a { to { transform: translate3d(18vmax, 12vmax, 0) scale(1.12); } }
+@keyframes aurora-b { to { transform: translate3d(-16vmax, -10vmax, 0) scale(1.08); } }
+
 a {
-  color: var(--color-accent);
+  color: var(--color-accent-bright);
   text-decoration: none;
   transition: color var(--transition-fast);
 
-  &:hover {
-    color: #5ba3e8;
-  }
+  &:hover { color: #8cc0f2; }
 }
 
 button {
@@ -77,6 +154,7 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+  color: inherit;
 }
 
 input, textarea, select {
@@ -90,42 +168,148 @@ img {
   display: block;
 }
 
-// ── Utility classes ──────────────────────────────────────────────────────────
+// Keyboard users always see where they are (mouse/touch users don't get rings)
+:focus-visible {
+  outline: 2px solid var(--color-accent-bright);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: rgba(55, 138, 221, 0.45);
+}
+
+// ── Layout helpers ───────────────────────────────────────────────────────────
 .container {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   padding: 0 16px;
 
+  @media (min-width: 768px) { padding: 0 24px; }
+}
+
+// Standard page wrapper for signed-in pages (leaves room for header + bottom nav)
+.page {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 20px 16px calc(var(--bottom-nav-h) + var(--safe-bottom) + 28px);
+
   @media (min-width: 768px) {
-    padding: 0 24px;
+    padding: 32px 24px 48px;
   }
 }
 
-.card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  box-shadow: var(--shadow-sm);
+.page-title {
+  font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
 }
 
+.page-subtitle {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 0.95rem;
+}
+
+.gradient-text {
+  background: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 12px;
+
+  .count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: rgba(55, 138, 221, 0.18);
+    color: var(--color-accent-bright);
+  }
+}
+
+// ── Surfaces ─────────────────────────────────────────────────────────────────
+.card {
+  position: relative;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-md), var(--inner-highlight);
+
+  @media (min-width: 768px) { padding: 24px; }
+}
+
+// Cards that react to the pointer (lift + brighter edge)
+.card--interactive {
+  transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+      border-color: var(--color-border-accent);
+      box-shadow: var(--shadow-lg), var(--inner-highlight);
+    }
+  }
+}
+
+.divider {
+  height: 1px;
+  background: var(--color-border);
+  border: 0;
+  margin: 16px 0;
+}
+
+// ── Badges / chips ───────────────────────────────────────────────────────────
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.025em;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
 
-  &--active { background: rgba(29, 158, 117, 0.2); color: #1D9E75; }
-  &--opened { background: rgba(55, 138, 221, 0.2); color: #378ADD; }
-  &--expired { background: rgba(255, 255, 255, 0.1); color: #7EB0E8; }
-  &--danger { background: rgba(163, 45, 45, 0.2); color: #E05555; }
-  &--pro { background: linear-gradient(135deg, #EF9F27 0%, #F0C040 100%); color: #0F2942; }
+  // live dot for statuses that are still running
+  &--active::before,
+  &--opened::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 0 currentColor;
+    animation: live-dot 1.8s var(--ease-out) infinite;
+  }
+
+  &--active  { background: rgba(29, 158, 117, 0.18); color: #3fd1a1; }
+  &--opened  { background: rgba(55, 138, 221, 0.2);  color: #6cb0f0; }
+  &--expired { background: rgba(255, 255, 255, 0.08); color: var(--color-text-secondary); }
+  &--danger  { background: rgba(163, 45, 45, 0.22);  color: #f07a7a; }
+  &--pro     { background: var(--grad-pro); color: var(--color-primary); box-shadow: 0 4px 14px rgba(239, 159, 39, 0.35); }
+}
+
+@keyframes live-dot {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 // ── Form elements ────────────────────────────────────────────────────────────
@@ -137,55 +321,140 @@ img {
 }
 
 .form-label {
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
 .form-input {
   width: 100%;
+  min-height: 48px; // comfortable tap target
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--color-border);
+  background: rgba(10, 29, 49, 0.55);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
-  font-size: 1rem;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  font-size: 1rem; // 16px stops iOS zooming into the field
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 
-  &::placeholder {
-    color: var(--color-text-muted);
-  }
+  &::placeholder { color: var(--color-text-muted); }
+
+  &:hover { border-color: rgba(255, 255, 255, 0.24); }
 
   &:focus {
     outline: none;
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.15);
+    background: rgba(10, 29, 49, 0.75);
+    box-shadow: 0 0 0 4px rgba(55, 138, 221, 0.18);
   }
 
   &--error {
-    border-color: var(--color-danger);
-    box-shadow: 0 0 0 3px rgba(163, 45, 45, 0.15);
+    border-color: var(--color-danger-bright);
+    box-shadow: 0 0 0 4px rgba(224, 85, 85, 0.15);
   }
 }
 
 .form-error {
   font-size: 0.8rem;
-  color: #E05555;
+  color: var(--color-danger-bright);
 }
 
-// ── Scrollbar styling ────────────────────────────────────────────────────────
-::-webkit-scrollbar {
-  width: 6px;
+.form-error-banner {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(163, 45, 45, 0.18);
+  border: 1px solid rgba(224, 85, 85, 0.35);
+  color: #ffb4b4;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
-::-webkit-scrollbar-track {
-  background: var(--color-primary);
+
+// ── Buttons (for links and plain <button>s; <app-button> has its own) ──────
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+  background: var(--grad-accent);
+  box-shadow: var(--shadow-glow-accent), var(--inner-highlight);
+  transition: transform var(--transition-fast), box-shadow var(--transition-base), filter var(--transition-fast);
+
+  &:hover { color: #fff; filter: brightness(1.08); }
+  &:active { transform: scale(0.97); }
+
+  &--ghost {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--color-border-strong);
+    box-shadow: none;
+  }
 }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+
+  &:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  &:active { transform: scale(0.92); }
+}
+
+// ── Skeleton loading (shimmer) ───────────────────────────────────────────────
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    animation: shimmer 1.4s var(--ease-in-out) infinite;
+  }
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+// ── Scrollbar ────────────────────────────────────────────────────────────────
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-surface);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  &:hover { background: rgba(255, 255, 255, 0.24); }
 }
 
-// ── Animations ───────────────────────────────────────────────────────────────
+// ── Entrance animations ──────────────────────────────────────────────────────
+// .rise: element floats up into place. Put --i (0,1,2,…) on siblings for a
+// staggered "one after another" entrance: style="--i: 2".
+.rise {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+.pop {
+  animation: pop var(--dur-slow) var(--ease-spring) both;
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -214,6 +483,38 @@ img {
   to { transform: rotate(360deg); }
 }
 
-.animate-fade-in { animation: fadeIn 0.3s ease forwards; }
+.animate-fade-in { animation: fadeIn var(--dur-base) var(--ease-out) forwards; }
 .animate-shake { animation: shake 0.5s ease; }
 .animate-pulse { animation: pulse 1.5s ease-in-out infinite; }
+
+// ── Page transitions (View Transitions API, see main.ts) ─────────────────────
+// Old page fades + drifts up, new page rises in. Header and bottom nav are
+// excluded (own view-transition-name), so they stay perfectly still.
+::view-transition-old(root) {
+  animation: vt-out 180ms var(--ease-in-out) both;
+}
+::view-transition-new(root) {
+  animation: vt-in 320ms var(--ease-out) both;
+}
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in  { from { opacity: 0; transform: translateY(10px); } }
+
+// ── Respect "reduce motion" (accessibility + battery) ────────────────────────
+// People who get dizzy from motion, or set this to save battery, get an
+// instant, still interface. Everything above keeps working, just without
+// movement.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  body::before,
+  body::after { animation: none; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+}
