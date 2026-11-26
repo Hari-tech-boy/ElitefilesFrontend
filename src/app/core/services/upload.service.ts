@@ -2,11 +2,14 @@
 // EliteFiles | Upload Service
 // ============================================================================
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpEventType } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ShareResult } from '../models/share.model';
-import { uploadStage, uploadProgress, uploadResult, uploadPassword } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, uploadResult, uploadPassword, uploadError } from '../../state/upload/upload.state';
+
+// Server error codes that mean "today's usage changed" — refresh the usage bar
+const USAGE_ERROR_CODES = new Set(['DAILY_LIMIT_REACHED']);
 
 @Injectable({ providedIn: 'root' })
 export class UploadService {
@@ -14,9 +17,16 @@ export class UploadService {
   private router = inject(Router);
   private api = environment.apiUrl;
 
-  uploadFile(file: File, password: string, expiry: number): void {
+  /**
+   * What: sends the file to POST /upload and tracks progress in signals.
+   * On error it keeps the server's message (e.g. "Custom passwords are a Pro
+   * feature…") so the page can show the real reason instead of "try again".
+   * `onUsageChanged` lets the page reload the "x of 3 used today" bar.
+   */
+  uploadFile(file: File, password: string, expiry: number, onUsageChanged?: () => void): void {
     uploadStage.set('UPLOADING');
     uploadProgress.set(0);
+    uploadError.set('');
 
     const formData = new FormData();
     formData.append('file', file);
@@ -53,8 +63,11 @@ export class UploadService {
           }
         }
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
+        const body = err.error as { message?: string; code?: string } | null;
+        uploadError.set(body?.message || 'Upload failed. Please try again.');
         uploadStage.set('ERROR');
+        if (body?.code && USAGE_ERROR_CODES.has(body.code)) onUsageChanged?.();
       },
     });
   }

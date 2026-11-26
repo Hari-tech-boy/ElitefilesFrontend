@@ -49,7 +49,8 @@
               <span>👁 {{ share.viewCount }} views</span>
               <span>⏱ {{ getRemainingTime(share.expiresAt) }}</span>
             </div>
-            @if (share.status === 'ACTIVE' && isPro()) {
+            <!-- Revoke is for everyone (FREE and PRO): it is a safety feature -->
+            @if (share.status === 'ACTIVE' || share.status === 'OPENED') {
               <app-button
                 variant="danger"
                 [loading]="revokingToken() === share.token"

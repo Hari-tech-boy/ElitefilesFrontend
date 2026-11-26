@@ -9,6 +9,7 @@ import { unreadCount } from '../../state/notifications/notifications.state';
 import { SlicePipe } from '@angular/common';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { showToast } from '../../shared/components/toast/toast.component';
+import { formatDurationText } from '../../shared/utils/format-duration';
 
 @Component({
   selector: 'app-dashboard',
@@ -75,6 +76,7 @@ export class DashboardComponent implements OnInit {
   getStatusClass(status: string): string {
     switch (status) {
       case 'ACTIVE': return 'badge--active';
+      case 'OPENED': return 'badge--opened'; // shop has opened it, still live
       case 'EXPIRED': return 'badge--expired';
       case 'REVOKED': return 'badge--danger';
       default: return 'badge--expired';
@@ -84,8 +86,8 @@ export class DashboardComponent implements OnInit {
   getRemainingTime(expiresAt: string): string {
     const ms = new Date(expiresAt).getTime() - Date.now();
     if (ms <= 0) return 'Expired';
-    const m = Math.floor(ms / 60000);
-    return `${m}m remaining`;
+    // "8 min remaining", "6 days 23 hours remaining"
+    return `${formatDurationText(ms / 1000)} remaining`;
   }
 
   async logout(): Promise<void> {

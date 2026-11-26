@@ -7,6 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { SocketService } from '../../core/services/socket.service';
+import { formatClock } from '../../shared/utils/format-duration';
 
 type ViewState =
   | 'PASSWORD_ENTRY'
@@ -424,8 +425,7 @@ export class PublicShareComponent implements OnInit {
   }
 
   formatTime(seconds: number): string {
-    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
-    return m + ':' + s;
+    // Handles long PRO shares too: "1d 02:03:04"
+    return formatClock(seconds);
   }
 }

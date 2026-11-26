@@ -51,8 +51,15 @@
         <h3 class="config-section__title">Password</h3>
         @if (isPro()) {
           <div class="form-group">
-            <input class="form-input" type="text" placeholder="Set a custom password"
+            <input class="form-input" type="text"
+              placeholder="Custom password ({{ passwordMin }}+ characters) or leave empty"
+              [attr.maxlength]="passwordMax"
               [ngModel]="password()" (ngModelChange)="password.set($event)" />
+            @if (passwordError()) {
+              <p class="form-error">{{ passwordError() }}</p>
+            } @else {
+              <p class="config-section__note">Leave empty and we will generate a secure one</p>
+            }
           </div>
         } @else {
           <p class="config-section__note">🔐 A secure password will be auto-generated for you</p>
@@ -63,19 +70,19 @@
       <div class="config-section card">
         <h3 class="config-section__title">Auto-delete after</h3>
         <div class="expiry-options">
-          @for (opt of [10, 15, 30]; track opt) {
+          @for (opt of expiryOptions(); track opt.minutes) {
             <button
               class="expiry-btn"
-              [class.expiry-btn--active]="expiry() === opt"
-              (click)="onExpiryChange(opt)"
-            >{{ opt }} min</button>
+              [class.expiry-btn--active]="expiry() === opt.minutes"
+              (click)="onExpiryChange(opt.minutes)"
+            >{{ opt.label }}</button>
           }
         </div>
       </div>
 
       <!-- Upload button -->
       @if (stage() === 'ERROR') {
-        <div class="form-error-banner">Upload failed. Please try again.</div>
+        <div class="form-error-banner">{{ error() || 'Upload failed. Please try again.' }}</div>
       }
       <app-button (click)="onUpload()" [disabled]="!file()">🚀 Protect and Share</app-button>
 

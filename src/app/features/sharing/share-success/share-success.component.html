@@ -63,11 +63,10 @@
 
     <!-- Actions -->
     <div class="success-actions">
-      @if (isPro()) {
-        <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
-          🗑 Delete this file now
-        </app-button>
-      }
+      <!-- Everyone can kill the link early (sent to the wrong number, etc.) -->
+      <app-button variant="danger" (click)="onRevoke()" [loading]="revoking()">
+        🗑 Delete this file now
+      </app-button>
       <a routerLink="/upload" class="upload-another-btn">📤 Upload another</a>
     </div>
   </div>

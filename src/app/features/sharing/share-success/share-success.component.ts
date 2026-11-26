@@ -8,6 +8,7 @@ import { ButtonComponent } from '../../../shared/components/button/button.compon
 import { CountdownTimerComponent } from '../../../shared/components/countdown-timer/countdown-timer.component';
 import { showToast } from '../../../shared/components/toast/toast.component';
 import { ShareStatus } from '../../../core/models/share.model';
+import { formatDurationText } from '../../../shared/utils/format-duration';
 
 @Component({
   selector: 'app-share-success',
@@ -43,9 +44,10 @@ export class ShareSuccessComponent implements OnInit {
     const url = this.shareUrl();
     const pw = this.password();
     const r = this.result();
-    const mins = r ? Math.round((new Date(r.expiresAt).getTime() - Date.now()) / 60000) : 10;
+    // "Valid for 10 min" / "Valid for 7 days" (PRO shares can be long)
+    const seconds = r ? (new Date(r.expiresAt).getTime() - Date.now()) / 1000 : 600;
     const text = encodeURIComponent(
-      `Here is my secure document: ${url}\nPassword: ${pw}\nValid for ${mins} minutes`
+      `Here is my secure document: ${url}\nPassword: ${pw}\nValid for ${formatDurationText(seconds)}`
     );
     return `https://wa.me/?text=${text}`;
   });

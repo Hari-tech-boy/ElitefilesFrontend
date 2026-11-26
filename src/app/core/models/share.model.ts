@@ -7,7 +7,7 @@ export interface Share {
   passwordHint: string;
   expiryMinutes: number;
   expiresAt: string;
-  status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  status: 'ACTIVE' | 'OPENED' | 'EXPIRED' | 'REVOKED';
   viewCount: number;
   createdAt: string;
   deletedAt?: string;

@@ -55,11 +55,12 @@
 
 .expiry-options {
   display: flex;
+  flex-wrap: wrap; // PRO has 5 choices; wrap to 2 rows on a 375px phone
   gap: 8px;
 }
 
 .expiry-btn {
-  flex: 1;
+  flex: 1 1 28%;
   padding: 10px;
   border-radius: var(--radius-md);
   font-size: 0.875rem;

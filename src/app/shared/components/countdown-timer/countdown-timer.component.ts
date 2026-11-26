@@ -1,4 +1,5 @@
 import { Component, input, computed } from '@angular/core';
+import { formatClock } from '../../utils/format-duration';
 
 @Component({
   selector: 'app-countdown-timer',
@@ -14,12 +15,8 @@ import { Component, input, computed } from '@angular/core';
 export class CountdownTimerComponent {
   secondsRemaining = input.required<number>();
 
-  display = computed(() => {
-    const total = this.secondsRemaining();
-    const m = Math.floor(total / 60);
-    const s = total % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  });
+  // "09:59" for short shares, "1d 23:59:59" for long PRO shares
+  display = computed(() => formatClock(this.secondsRemaining()));
 
   isDanger = computed(() => this.secondsRemaining() < 60);
   isCritical = computed(() => this.secondsRemaining() < 30);
