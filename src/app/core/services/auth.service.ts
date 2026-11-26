@@ -18,9 +18,15 @@ export class AuthService {
   private socketService = inject(SocketService);
   private api = environment.apiUrl;
 
+  /**
+   * What: signs in, stores the access token in a Signal and opens /upload.
+   * `remember` is always sent (default false), so the server knows whether
+   * the refresh cookie may outlive the browser ("Keep me signed in").
+   */
   async login(dto: LoginDto): Promise<void> {
+    const body: LoginDto = { email: dto.email, password: dto.password, remember: dto.remember ?? false };
     const res = await firstValueFrom(
-      this.http.post<AuthResponse>(`${this.api}/auth/login`, dto, { withCredentials: true })
+      this.http.post<AuthResponse>(`${this.api}/auth/login`, body, { withCredentials: true })
     );
     setAuth(res.data.accessToken, toUser(res.data.user));
     this.router.navigate(['/upload']);
@@ -56,7 +62,19 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
+  /**
+   * What: signs out on this browser.
+   * Order: close live sockets FIRST (the owner socket sits in this user's
+   * room, and the next person on this PC must never receive their events),
+   * then tell the server (it clears the cookie and closes any other /shares
+   * sockets of this user). Closing first also means our own socket is already
+   * gone when the server's "disconnect" arrives, so nothing tries to
+   * reconnect it. (Also runs when a refresh fails — the jwt interceptor
+   * calls logout().)
+   */
   async logout(): Promise<void> {
+    this.socketService.disconnectOwner();
+    this.socketService.disconnectViewer();
     try {
       await firstValueFrom(
         this.http.post(`${this.api}/auth/logout`, {}, { withCredentials: true })
@@ -64,11 +82,6 @@ export class AuthService {
     } catch {
       // Continue logout even if API call fails
     }
-    // Close live connections first: the owner socket sits in this user's
-    // room, and the next person on this PC must never receive their events.
-    // (Also runs when a refresh fails — the jwt interceptor calls logout().)
-    this.socketService.disconnectOwner();
-    this.socketService.disconnectViewer();
     clearAuth();
     this.router.navigate(['/login']);
   }

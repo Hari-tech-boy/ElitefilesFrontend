@@ -12,6 +12,9 @@ export interface User {
 export interface LoginDto {
   email: string;
   password: string;
+  // "Keep me signed in". false/missing → the server sets a session cookie
+  // that dies when the browser closes (right for a shared shop PC).
+  remember?: boolean;
 }
 
 export interface RegisterDto {

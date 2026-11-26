@@ -1,11 +1,12 @@
 import {
-  Component, OnInit, signal,
+  Component, OnInit, signal, ElementRef,
   inject, DestroyRef, computed, effect, untracked
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { environment } from '../../../environments/environment';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { SocketService } from '../../core/services/socket.service';
+import { isShareToken, shareApiUrl } from '../../core/services/share.service';
 import { formatClock } from '../../shared/utils/format-duration';
 import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
 import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
@@ -398,6 +399,7 @@ export class PublicShareComponent implements OnInit {
   private route = inject(ActivatedRoute);
   socketService = inject(SocketService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   token = '';
   enteredPassword = '';
@@ -422,6 +424,18 @@ export class PublicShareComponent implements OnInit {
 
   private pdfArrayBuffer: ArrayBuffer | null = null;
 
+  // pdf.js handles, kept so teardown() can destroy the decrypted document
+  // (and its worker) instead of leaving it in memory after the share ends.
+  private loadingTask: PDFDocumentLoadingTask | null = null;
+  private pdfDoc: PDFDocumentProxy | null = null;
+
+  // Local "share is over" timer from the X-Expires-In header of /open.
+  // Works even when the socket is blocked (no COUNTDOWN_EXPIRED arrives).
+  private expiryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // true once teardown() ran: stops a render or load that is still running
+  private torndown = false;
+
   constructor() {
     // Each countdown tick: remember the biggest value seen for the ring's total.
     effect(() => {
@@ -430,17 +444,30 @@ export class PublicShareComponent implements OnInit {
     });
   }
 
+  /**
+   * What: reads the token from /share/:token, preloads pdf.js and listens for
+   * the server's "file deleted" event.
+   * Why the UUID check: a crafted link (e.g. /share/..%2F..%2Fx) must not turn
+   * into a request to some other API path, so anything that is not a real
+   * share token shows "Link not valid" and the API is never called.
+   */
   ngOnInit() {
-    this.token = this.route.snapshot.paramMap.get('token') ?? '';
+    // Leaving the page (closing the tab, navigating away) wipes the document too
+    this.destroyRef.onDestroy(() => this.teardown(false));
+
+    const raw = this.route.snapshot.paramMap.get('token');
+    if (!isShareToken(raw)) {
+      this.viewState.set('NOT_FOUND');
+      return;
+    }
+    this.token = raw;
 
     // Start downloading the PDF reader now, while Ravi types the password,
     // so the document appears faster after he presses View.
     loadPdfJs().catch(() => {});
 
-    // Listen for countdown expired via WebSocket
-    const cleanup = this.socketService.onCountdownExpired(() => {
-      this.viewState.set('EXPIRED');
-    });
+    // Server says the share ended (timer, or the owner revoked it)
+    const cleanup = this.socketService.onCountdownExpired(() => this.teardown());
 
     this.destroyRef.onDestroy(() => {
       cleanup();
@@ -453,19 +480,23 @@ export class PublicShareComponent implements OnInit {
     this.showPassword.update(v => !v);
   }
 
+  /**
+   * What: sends the typed password to POST /share/:token/open. On success it
+   * keeps the PDF bytes, starts the local expiry timer, joins the countdown
+   * socket and shows the viewer; otherwise it shows the matching error screen.
+   */
   async verifyAndLoad() {
     // Same trimmed password for the server check AND for pdf.js decryption.
     // (WhatsApp copy-paste often adds a space; the server trims too.)
     const password = this.enteredPassword.trim();
-    if (!password) return;
-    this.openedWith = password;
+    if (!password || !isShareToken(this.token) || this.torndown) return;
 
     this.isLoading.set(true);
     this.viewState.set('LOADING');
 
     try {
       const response = await fetch(
-        `${environment.apiUrl}/share/${this.token}/open`,
+        shareApiUrl(this.token, 'open'),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -494,12 +525,21 @@ export class PublicShareComponent implements OnInit {
         return;
       }
 
-      // Get filename from response header if available
-      const disposition = response.headers.get('X-Filename');
-      if (disposition) this.filename.set(disposition);
+      // Server accepted it: pdf.js decrypts with exactly this password
+      this.openedWith = password;
+
+      // Display name, if the server sends one; otherwise stays "Document"
+      const name = response.headers.get('X-Filename');
+      if (name) this.filename.set(name);
+
+      // Seconds until the share ends, if the server sends it. Start our own
+      // timer so the page wipes itself even if the socket never connects.
+      this.startExpiryTimer(response.headers.get('X-Expires-In'));
 
       // Convert to ArrayBuffer
-      this.pdfArrayBuffer = await response.arrayBuffer();
+      const buf = await response.arrayBuffer();
+      if (this.torndown) return; // share ended while the file was downloading
+      this.pdfArrayBuffer = buf;
 
       // Connect WebSocket for countdown
       this.socketService.connectViewer(this.token);
@@ -512,49 +552,127 @@ export class PublicShareComponent implements OnInit {
       setTimeout(() => this.renderPDF(), 150);
 
     } catch (err) {
+      if (this.torndown) return; // already showing the "deleted" screen
       console.error('Error loading share:', err);
       this.viewState.set('NOT_FOUND');
       this.isLoading.set(false);
     }
   }
 
+  /**
+   * What: decrypts the PDF with pdf.js and draws each page on a canvas.
+   * Why the options: isEvalSupported=false stops pdf.js from building fonts
+   * with eval (safer, and works under a strict CSP); enableXfa=false skips
+   * XFA forms, which we never need. The handles are kept for teardown().
+   */
   async renderPDF() {
-    if (!this.pdfArrayBuffer) return;
+    if (!this.pdfArrayBuffer || this.torndown) return;
 
     try {
       const pdfjsLib = await loadPdfJs();
+      if (this.torndown) return;
 
       const loadingTask = pdfjsLib.getDocument({
         data: this.pdfArrayBuffer,
-        password: this.openedWith
+        password: this.openedWith,
+        isEvalSupported: false,
+        enableXfa: false,
       });
+      this.loadingTask = loadingTask;
+      // pdf.js now holds the bytes; drop our own copy
+      this.pdfArrayBuffer = null;
 
       const pdf = await loadingTask.promise;
+      if (this.torndown) return; // teardown() already destroyed the task
+      this.pdfDoc = pdf;
       const numPages = pdf.numPages;
 
       this.pdfPages.set(Array.from({ length: numPages }, (_, i) => i + 1));
 
       // Render each page after canvases are in DOM
       setTimeout(async () => {
-        for (let i = 1; i <= numPages; i++) {
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 1.5 });
-          const canvas = document.getElementById(
-            'pdf-page-' + i
-          ) as HTMLCanvasElement;
-          if (!canvas) continue;
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          await page.render({
-            canvasContext: canvas.getContext('2d')!,
-            viewport
-          }).promise;
+        try {
+          for (let i = 1; i <= numPages; i++) {
+            if (this.torndown) return; // share ended mid-render
+            const page = await pdf.getPage(i);
+            if (this.torndown) return;
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.getElementById(
+              'pdf-page-' + i
+            ) as HTMLCanvasElement;
+            if (!canvas) continue;
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({
+              canvasContext: canvas.getContext('2d')!,
+              viewport
+            }).promise;
+          }
+        } catch (err) {
+          // teardown() destroys the document mid-render; that error is expected
+          if (!this.torndown) console.error('PDF.js render error:', err);
         }
       }, 200);
 
     } catch (err) {
-      console.error('PDF.js render error:', err);
+      // After teardown() pdf.js rejects pending work; that is expected
+      if (!this.torndown) console.error('PDF.js render error:', err);
     }
+  }
+
+  /**
+   * What: starts the local "share is over" timer from the X-Expires-In header
+   * (seconds left, sent by POST /open). When it fires, teardown() runs.
+   * Why: the countdown normally ends through the socket (COUNTDOWN_EXPIRED),
+   * but a shop network or DevTools can block the socket. Without this timer
+   * the document would stay on screen after the owner was told it was deleted.
+   * No header (older server) = no local timer; the socket still works.
+   */
+  private startExpiryTimer(header: string | null) {
+    if (header === null || header.trim() === '') return;
+    const seconds = Number(header);
+    if (!Number.isFinite(seconds)) return;
+    if (this.expiryTimer) clearTimeout(this.expiryTimer);
+    // setTimeout cannot wait longer than ~24.8 days; shares are at most 7 days
+    const ms = Math.min(Math.max(0, seconds) * 1000, 2_147_483_647);
+    this.expiryTimer = setTimeout(() => this.teardown(), ms);
+  }
+
+  /**
+   * What: wipes the document from this browser when the share ends.
+   * - destroys the pdf.js document and its worker (frees the decrypted pages)
+   * - shrinks every canvas to 0x0, which throws away its pixels
+   * - forgets the PDF bytes and the password
+   * - shows the "File permanently deleted" screen (not when leaving the page)
+   * Runs on: local expiry timer, COUNTDOWN_EXPIRED from the socket, and page
+   * destroy. Safe to call more than once.
+   */
+  private teardown(showEnded = true) {
+    if (!this.torndown) {
+      this.torndown = true;
+      if (this.expiryTimer) clearTimeout(this.expiryTimer);
+      this.expiryTimer = null;
+
+      // pdfDoc.destroy() also destroys its loading task; if the document is
+      // still loading, destroy the task directly.
+      const doc = this.pdfDoc;
+      const task = this.loadingTask;
+      this.pdfDoc = null;
+      this.loadingTask = null;
+      (doc ? doc.destroy() : task?.destroy())?.catch(() => {});
+
+      this.host.nativeElement.querySelectorAll('canvas').forEach(c => {
+        c.width = 0;
+        c.height = 0;
+      });
+      this.pdfPages.set([]);
+
+      this.pdfArrayBuffer = null;
+      this.openedWith = '';
+      this.enteredPassword = '';
+      this.isLoading.set(false);
+    }
+    if (showEnded) this.viewState.set('EXPIRED');
   }
 
   printDoc() {

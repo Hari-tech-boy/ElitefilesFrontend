@@ -1,6 +1,6 @@
 import { Component, inject, signal, computed, effect, untracked, OnInit, DestroyRef } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ShareService } from '../../../core/services/share.service';
+import { ShareService, isShareToken } from '../../../core/services/share.service';
 import { SocketService, ShareEndReason } from '../../../core/services/socket.service';
 import { authUser, accessToken } from '../../../state/auth/auth.state';
 import { takeLastShare } from '../../../state/upload/upload.state';
@@ -87,30 +87,54 @@ export class ShareSuccessComponent implements OnInit {
     });
   }
 
+  // Empty when the URL token is not a real share token (nothing to share)
   shareUrl = computed(() => {
     const r = this.result();
-    return r?.shareUrl || `${location.origin}/share/${this.token()}`;
+    const tk = this.token();
+    if (!tk) return '';
+    return r?.shareUrl || `${location.origin}/share/${encodeURIComponent(tk)}`;
   });
 
   /**
-   * What: the pre-filled WhatsApp message for the print shop.
+   * What: the pre-filled WhatsApp message with the LINK only.
    * Example: "Here is my secure document: http://…/share/<token>
-   *           Password: Marks2026
-   *           Valid for 7 days"
-   * Lines we do not know (no password after a reload, no expiry yet) are left out
-   * instead of showing "Password: " empty or a wrong "10 min".
+   *           Valid for 7 days
+   *           I will send the password separately."
+   * Why no password: link and password in one message means anyone who sees
+   * that message (forwarded, WhatsApp Web left open on the shop PC, a chat
+   * backup) has both, so the password protects nothing. The wa.me text is
+   * also a URL, so it would sit in browser history and WhatsApp's logs.
+   * "Valid for" is left out until we know the expiry (no wrong "10 min").
    */
   whatsappUrl = computed(() => {
     const lines = [`Here is my secure document: ${this.shareUrl()}`];
-    const pw = this.password();
-    if (pw) lines.push(`Password: ${pw}`);
     const secs = this.timeRemaining();
     if (secs > 0) lines.push(`Valid for ${formatDurationText(secs)}`);
+    lines.push('I will send the password separately.');
     return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
   });
 
+  /**
+   * What: a second WhatsApp message that carries ONLY the password, for when
+   * Priya cannot phone the shop. Sent on its own, so the link and the
+   * password never travel in the same message. Empty when we no longer know
+   * the password (after a reload); the button is hidden then.
+   */
+  whatsappPasswordUrl = computed(() => {
+    const pw = this.password();
+    if (!pw) return '';
+    return `https://wa.me/?text=${encodeURIComponent(`Password: ${pw}`)}`;
+  });
+
   ngOnInit(): void {
-    const tk = this.route.snapshot.paramMap.get('token') || '';
+    const raw = this.route.snapshot.paramMap.get('token');
+    // Not a real share token (typo or a crafted link): show the "ended" state
+    // and never put it into an API URL.
+    if (!isShareToken(raw)) {
+      this.ended.set('GONE');
+      return;
+    }
+    const tk = raw;
     this.token.set(tk);
 
     // Take the just-created share (with its one-time password). Only works

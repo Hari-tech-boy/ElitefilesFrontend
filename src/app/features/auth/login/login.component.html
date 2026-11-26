@@ -57,6 +57,23 @@
           </div>
         </div>
 
+        <!-- "Keep me signed in": off = sign-in ends when the browser closes -->
+        <div class="remember">
+          <input
+            id="remember"
+            class="remember__box"
+            type="checkbox"
+            name="remember"
+            [ngModel]="remember()"
+            (ngModelChange)="remember.set($event)"
+            aria-describedby="remember-help"
+          />
+          <label class="remember__label" for="remember">
+            Keep me signed in
+            <small id="remember-help" class="remember__help">Leave unticked on a shared or shop computer</small>
+          </label>
+        </div>
+
         <app-button type="submit" [loading]="loading()">Sign in</app-button>
       </form>
     </div>

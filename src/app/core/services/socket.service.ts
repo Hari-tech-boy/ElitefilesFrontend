@@ -99,8 +99,17 @@ export class SocketService {
   }
 
   private openViewerSocket(io: typeof import('socket.io-client').io, token: string) {
+    // Some print-shop networks (cyber cafés, office proxies) block WebSockets.
+    // So the viewer connects over HTTP long-polling first (works almost
+    // everywhere) and then upgrades to WebSocket when the network allows it.
+    // If the upgrade fails it simply stays on polling. Without this the shop
+    // would never get the countdown or the "revoked/deleted" event, and a
+    // revoked document would stay on the shop screen.
+    // tryAllTransports: if the first transport cannot connect at all, try the
+    // next one instead of retrying the same one forever (socket.io-client 4.8+).
     this.viewerSocket = io(`${environment.socketUrl}/viewer`, {
-      transports: ['websocket']
+      transports: ['polling', 'websocket'],
+      tryAllTransports: true
     });
 
     // Re-sent on every reconnect, so a shop that lost Wi-Fi learns the state

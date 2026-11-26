@@ -31,6 +31,10 @@ export class LoginComponent {
   // UI only: is the password shown as plain text? (eye button)
   showPassword = signal(false);
 
+  // "Keep me signed in". Off by default: on a shared or shop computer the
+  // sign-in must end when the browser is closed.
+  remember = signal(false);
+
   // Flip the password field between hidden dots and visible text.
   togglePassword(): void {
     this.showPassword.update((v) => !v);
@@ -46,7 +50,11 @@ export class LoginComponent {
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      await this.authService.login({ email: this.email(), password: this.password() });
+      await this.authService.login({
+        email: this.email(),
+        password: this.password(),
+        remember: this.remember(),
+      });
       showToast('Welcome back!', 'success');
     } catch (err: unknown) {
       const msg = (err as { error?: { message?: string } })?.error?.message || 'Login failed';
