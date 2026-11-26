@@ -64,7 +64,7 @@ import { Shield3dComponent } from '../../../shared/components/shield-3d/shield-3
     .hero { position: relative; isolation: isolate; display: grid; place-items: center; margin-bottom: 14px; }
     .hero::before {
       content: ''; position: absolute; inset: -30%; border-radius: 50%; z-index: -1;
-      background: radial-gradient(circle, rgba(55, 138, 221, 0.38) 0%, transparent 62%);
+      background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.38) 0%, transparent 62%);
       animation: halo 4s var(--ease-in-out) infinite alternate;
     }
     @keyframes halo { from { opacity: 0.55; } to { opacity: 1; } }
@@ -95,10 +95,10 @@ import { Shield3dComponent } from '../../../shared/components/shield-3d/shield-3
     .benefits small { display: block; color: var(--color-text-secondary); font-size: 0.88rem; line-height: 1.45; }
     .ico {
       display: grid; place-items: center; width: 40px; height: 40px; flex: none;
-      border-radius: var(--radius-md); background: rgba(55, 138, 221, 0.16); color: var(--color-accent-bright);
+      border-radius: var(--radius-md); background: rgb(var(--accent-rgb) / 0.16); color: var(--color-accent-bright);
     }
-    .ico[data-tone='success'] { background: rgba(29, 158, 117, 0.18); color: #3fd1a1; }
-    .ico[data-tone='warning'] { background: rgba(239, 159, 39, 0.16); color: var(--color-warning); }
+    .ico[data-tone='success'] { background: rgb(var(--success-rgb) / 0.18); color: var(--color-success-bright); }
+    .ico[data-tone='warning'] { background: rgb(var(--pro-rgb) / 0.16); color: var(--color-warning); }
     .ico svg { width: 20px; height: 20px; }
 
     /* Desktop: left-aligned brand column, benefit rows instead of chips */

@@ -125,7 +125,7 @@
 // ── PRO highlight: glowing accent border + ribbon + slight scale ────────────
 .plan--pro {
   border-color: var(--color-border-accent);
-  background: linear-gradient(170deg, rgba(55, 138, 221, 0.2) 0%, rgba(26, 58, 92, 0.75) 55%);
+  background: linear-gradient(170deg, rgb(var(--accent-rgb) / 0.2) 0%, rgb(var(--surface-rgb) / 0.75) 55%);
 
   // Soft glow behind the card that breathes (opacity only = cheap)
   &::before {
@@ -134,7 +134,7 @@
     inset: -1px;
     z-index: -1;
     border-radius: inherit;
-    box-shadow: 0 0 0 1px rgba(91, 163, 232, 0.55), 0 0 32px rgba(55, 138, 221, 0.45);
+    box-shadow: 0 0 0 1px rgb(var(--accent-bright-rgb) / 0.55), 0 0 32px rgb(var(--accent-rgb) / 0.45);
     opacity: 0.55;
     animation: glow 3.6s var(--ease-in-out) infinite;
     pointer-events: none;
@@ -166,7 +166,7 @@
 }
 
 // The user's own plan gets a calm green edge
-.plan--current { border-color: rgba(29, 158, 117, 0.55); }
+.plan--current { border-color: rgb(var(--success-rgb) / 0.55); }
 
 // ── Feature checklist ────────────────────────────────────────────────────────
 .feats {
@@ -193,8 +193,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgba(29, 158, 117, 0.2);
-  color: #3fd1a1;
+  background: rgb(var(--success-rgb) / 0.2);
+  color: var(--color-success-bright);
 
   svg {
     width: 14px;
@@ -212,7 +212,7 @@
   align-self: center;
   padding: 1px 8px;
   border-radius: var(--radius-pill);
-  background: rgba(239, 159, 39, 0.16);
+  background: rgb(var(--pro-rgb) / 0.16);
   color: var(--color-warning);
   font-size: 0.68rem;
   font-weight: 700;

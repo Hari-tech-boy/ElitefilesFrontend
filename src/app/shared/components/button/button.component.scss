@@ -74,20 +74,20 @@
     &:hover:not(:disabled) {
       color: #fff;
       border-color: var(--color-border-accent);
-      background: rgba(55, 138, 221, 0.1);
+      background: rgb(var(--accent-rgb) / 0.1);
     }
   }
 
   &--danger {
-    background: rgba(163, 45, 45, 0.16);
-    color: #ff9a9a;
-    border: 1px solid rgba(224, 85, 85, 0.4);
+    background: rgb(var(--danger-rgb) / 0.16);
+    color: var(--color-danger-soft);
+    border: 1px solid rgb(var(--danger-bright-rgb) / 0.4);
     box-shadow: none;
 
     &:hover:not(:disabled) {
       background: var(--grad-danger);
       color: #fff;
-      box-shadow: 0 8px 24px rgba(163, 45, 45, 0.4);
+      box-shadow: 0 8px 24px rgb(var(--danger-rgb) / 0.4);
     }
   }
 

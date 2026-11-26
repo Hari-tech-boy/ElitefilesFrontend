@@ -278,7 +278,7 @@ type ViewState =
       color: var(--color-text-secondary);
     }
     .trust li { display: inline-flex; align-items: center; gap: 6px; }
-    .trust svg { width: 15px; height: 15px; color: #3fd1a1; }
+    .trust svg { width: 15px; height: 15px; color: var(--color-success-bright); }
 
     .status-text { color: var(--color-text-secondary); font-weight: 600; animation: pulse 1.6s ease-in-out infinite; }
 
@@ -298,13 +298,13 @@ type ViewState =
       align-items: center;
       gap: 12px;
       padding: 10px 16px;
-      background: rgba(10, 29, 49, 0.86);
+      background: rgb(var(--deep-rgb) / 0.86);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--color-border);
       transition: border-color var(--transition-base), background var(--transition-base);
     }
-    .topbar--urgent { border-bottom-color: var(--color-danger-bright); background: rgba(59, 15, 15, 0.9); }
+    .topbar--urgent { border-bottom-color: var(--color-danger-bright); background: rgb(var(--danger-deep-rgb) / 0.9); }
     .topbar__info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
     .topbar__name {
       font-weight: 700;
@@ -314,7 +314,7 @@ type ViewState =
       text-overflow: ellipsis;
     }
     .topbar__sub { font-size: 0.75rem; color: var(--color-text-muted); }
-    .topbar--urgent .topbar__sub { color: #ffb4b4; font-weight: 600; }
+    .topbar--urgent .topbar__sub { color: var(--color-danger-soft); font-weight: 600; }
     .ring-wait { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; }
 
     .print-btn {

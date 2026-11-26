@@ -6,46 +6,76 @@
 //       no render-blocking @import.
 // Motion: every animation uses the --ease-* / --dur-* tokens and is switched
 //       off for people who set "reduce motion" on their phone/PC (bottom).
-// Palette (CLAUDE.md): navy #0F2942, accent #378ADD, success #1D9E75,
-//       danger #A32D2D, warning #EF9F27, surface #1A3A5C.
+// Palette (CLAUDE.md): navy var(--color-primary), accent var(--color-accent), success var(--color-success),
+//       danger var(--color-danger), warning var(--color-pro), surface var(--color-surface).
 // ============================================================================
 
 // ── Design tokens ────────────────────────────────────────────────────────────
 :root {
+  // ── Theme: ROYAL SAPPHIRE (chosen by Hari, 26 Nov 2026) ──────────────────
+  // Deep indigo night, electric indigo-violet actions, emerald success,
+  // gold for Pro. Every colour in the app comes from here: components use
+  // these variables (and the *-rgb channels for transparent tints), so a
+  // future theme change is a one-file edit.
+
+  // Channels for tints: rgb(var(--accent-rgb) / 0.2)
+  --accent-rgb: 99 102 241;          // indigo
+  --accent-bright-rgb: 129 140 248;
+  --violet-rgb: 139 92 246;
+  --cyan-rgb: 34 211 238;
+  --success-rgb: 16 185 129;         // emerald
+  --success-bright-rgb: 52 211 153;
+  --danger-rgb: 229 72 77;
+  --danger-bright-rgb: 248 113 113;
+  --danger-deep-rgb: 69 10 18;
+  --pro-rgb: 245 181 68;             // gold
+  --deep-rgb: 6 10 34;               // page night
+  --deep-2-rgb: 12 17 50;
+  --surface-rgb: 21 28 71;
+  --surface-2-rgb: 28 37 96;
+  --surface-3-rgb: 35 46 112;
+
   // Brand palette
-  --color-primary: #0F2942;
-  --color-primary-deep: #0a1d31;
-  --color-accent: #378ADD;
-  --color-accent-bright: #5ba3e8;
-  --color-success: #1D9E75;
-  --color-danger: #A32D2D;
-  --color-danger-bright: #E05555;
-  --color-warning: #EF9F27;
-  --color-surface: #1A3A5C;
-  --color-surface-hover: #224a6e;
+  --color-primary: #0A1030;
+  --color-primary-deep: #060A22;
+  --color-accent: #6366F1;
+  --color-accent-bright: #818CF8;
+  --color-accent-soft: #A5B4FC;
+  --color-violet: #8B5CF6;
+  --color-cyan: #22D3EE;
+  --color-success: #10B981;
+  --color-success-bright: #34D399;
+  --color-danger: #E5484D;
+  --color-danger-bright: #F87171;
+  --color-danger-soft: #FCA5A5;
+  --color-warning: #F5B544;
+  --color-pro: #F5B544;
+  --color-pro-light: #FCD34D;
+  --color-surface: #151C47;
+  --color-surface-hover: #1C2560;
 
   // Text
   --color-text-primary: #FFFFFF;
-  --color-text-secondary: #A9CBEF;
-  --color-text-muted: #6f97c0;
+  --color-text-secondary: #BFC7F7;
+  --color-text-muted: #8690CF;
 
   // Lines and overlays
-  --color-border: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(255, 255, 255, 0.16);
-  --color-border-accent: rgba(55, 138, 221, 0.45);
-  --color-overlay: rgba(10, 29, 49, 0.85);
+  --color-border: rgb(165 180 252 / 0.12);
+  --color-border-strong: rgb(165 180 252 / 0.22);
+  --color-border-accent: rgb(var(--accent-bright-rgb) / 0.55);
+  --color-overlay: rgb(var(--deep-rgb) / 0.86);
 
   // Glass surfaces (cards float over the animated background)
-  --glass-bg: linear-gradient(160deg, rgba(34, 74, 110, 0.72) 0%, rgba(26, 58, 92, 0.6) 100%);
-  --glass-bg-strong: linear-gradient(160deg, rgba(40, 84, 124, 0.9) 0%, rgba(26, 58, 92, 0.85) 100%);
-  --glass-blur: blur(14px) saturate(140%);
+  --glass-bg: linear-gradient(160deg, rgb(var(--surface-3-rgb) / 0.72) 0%, rgb(var(--surface-rgb) / 0.62) 100%);
+  --glass-bg-strong: linear-gradient(160deg, rgb(var(--surface-3-rgb) / 0.92) 0%, rgb(var(--surface-rgb) / 0.88) 100%);
+  --glass-blur: blur(14px) saturate(150%);
 
   // Gradients
-  --grad-accent: linear-gradient(135deg, #4c9bea 0%, #2f74c4 100%);
-  --grad-success: linear-gradient(135deg, #25b386 0%, #178a66 100%);
-  --grad-danger: linear-gradient(135deg, #c03a3a 0%, #8f2525 100%);
-  --grad-pro: linear-gradient(135deg, #EF9F27 0%, #F5C451 100%);
-  --grad-text: linear-gradient(120deg, #ffffff 0%, #a9cbef 60%, #5ba3e8 100%);
+  --grad-accent: linear-gradient(135deg, #5B7CFF 0%, #6366F1 45%, #8B5CF6 100%);
+  --grad-success: linear-gradient(135deg, #34D399 0%, #059669 100%);
+  --grad-danger: linear-gradient(135deg, #F05252 0%, #B91C1C 100%);
+  --grad-pro: linear-gradient(135deg, #F5B544 0%, #FCD34D 100%);
+  --grad-text: linear-gradient(120deg, #FFFFFF 0%, #C7D2FE 50%, #A78BFA 100%);
 
   // Shape
   --radius-sm: 8px;
@@ -55,12 +85,12 @@
   --radius-pill: 999px;
 
   // Depth
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.22);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.28);
-  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.38);
-  --shadow-glow-accent: 0 8px 28px rgba(55, 138, 221, 0.38);
-  --shadow-glow-success: 0 8px 28px rgba(29, 158, 117, 0.38);
-  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-sm: 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.34);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.45);
+  --shadow-glow-accent: 0 8px 28px rgb(var(--accent-rgb) / 0.45);
+  --shadow-glow-success: 0 8px 28px rgb(var(--success-rgb) / 0.4);
+  --inner-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
 
   // Motion
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       // smooth stop (most UI)
@@ -130,13 +160,13 @@ body::after {
 body::before {
   top: -30vmax;
   left: -25vmax;
-  background: radial-gradient(circle, rgba(55, 138, 221, 0.55) 0%, transparent 65%);
+  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.6) 0%, transparent 65%);
   animation: aurora-a 22s var(--ease-in-out) infinite alternate;
 }
 body::after {
   bottom: -35vmax;
   right: -30vmax;
-  background: radial-gradient(circle, rgba(29, 158, 117, 0.35) 0%, transparent 65%);
+  background: radial-gradient(circle, rgb(var(--violet-rgb) / 0.45) 0%, transparent 65%);
   animation: aurora-b 28s var(--ease-in-out) infinite alternate;
 }
 @keyframes aurora-a { to { transform: translate3d(18vmax, 12vmax, 0) scale(1.12); } }
@@ -147,7 +177,7 @@ a {
   text-decoration: none;
   transition: color var(--transition-fast);
 
-  &:hover { color: #8cc0f2; }
+  &:hover { color: var(--color-accent-soft); }
 }
 
 button {
@@ -177,7 +207,7 @@ img {
 }
 
 ::selection {
-  background: rgba(55, 138, 221, 0.45);
+  background: rgb(var(--accent-rgb) / 0.45);
 }
 
 // ── Layout helpers ───────────────────────────────────────────────────────────
@@ -236,7 +266,7 @@ img {
     font-weight: 700;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
-    background: rgba(55, 138, 221, 0.18);
+    background: rgb(var(--accent-rgb) / 0.18);
     color: var(--color-accent-bright);
   }
 }
@@ -300,11 +330,11 @@ img {
     animation: live-dot 1.8s var(--ease-out) infinite;
   }
 
-  &--active  { background: rgba(29, 158, 117, 0.18); color: #3fd1a1; }
-  &--opened  { background: rgba(55, 138, 221, 0.2);  color: #6cb0f0; }
+  &--active  { background: rgb(var(--success-rgb) / 0.18); color: var(--color-success-bright); }
+  &--opened  { background: rgb(var(--accent-rgb) / 0.2);  color: var(--color-accent-soft); }
   &--expired { background: rgba(255, 255, 255, 0.08); color: var(--color-text-secondary); }
-  &--danger  { background: rgba(163, 45, 45, 0.22);  color: #f07a7a; }
-  &--pro     { background: var(--grad-pro); color: var(--color-primary); box-shadow: 0 4px 14px rgba(239, 159, 39, 0.35); }
+  &--danger  { background: rgb(var(--danger-rgb) / 0.22);  color: var(--color-danger-bright); }
+  &--pro     { background: var(--grad-pro); color: var(--color-primary); box-shadow: 0 4px 14px rgb(var(--pro-rgb) / 0.35); }
 }
 
 @keyframes live-dot {
@@ -331,7 +361,7 @@ img {
   width: 100%;
   min-height: 48px; // comfortable tap target
   padding: 12px 16px;
-  background: rgba(10, 29, 49, 0.55);
+  background: rgb(var(--deep-rgb) / 0.55);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
@@ -345,13 +375,13 @@ img {
   &:focus {
     outline: none;
     border-color: var(--color-accent);
-    background: rgba(10, 29, 49, 0.75);
-    box-shadow: 0 0 0 4px rgba(55, 138, 221, 0.18);
+    background: rgb(var(--deep-rgb) / 0.75);
+    box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.18);
   }
 
   &--error {
     border-color: var(--color-danger-bright);
-    box-shadow: 0 0 0 4px rgba(224, 85, 85, 0.15);
+    box-shadow: 0 0 0 4px rgb(var(--danger-bright-rgb) / 0.15);
   }
 }
 
@@ -363,9 +393,9 @@ img {
 .form-error-banner {
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: rgba(163, 45, 45, 0.18);
-  border: 1px solid rgba(224, 85, 85, 0.35);
-  color: #ffb4b4;
+  background: rgb(var(--danger-rgb) / 0.18);
+  border: 1px solid rgb(var(--danger-bright-rgb) / 0.35);
+  color: var(--color-danger-soft);
   font-size: 0.9rem;
   line-height: 1.45;
 }

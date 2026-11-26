@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: linear-gradient(135deg, #0a1f33 0%, #0F2942 50%, #132e4a 100%);
+  background: linear-gradient(135deg, var(--color-primary-deep) 0%, var(--color-primary) 50%, var(--color-primary-deep) 100%);
 }
 
 .password-card {
@@ -25,9 +25,9 @@
 }
 
 .form-error-banner {
-  background: rgba(163, 45, 45, 0.15);
-  border: 1px solid rgba(163, 45, 45, 0.3);
-  color: #E05555;
+  background: rgb(var(--danger-rgb) / 0.15);
+  border: 1px solid rgb(var(--danger-rgb) / 0.3);
+  color: var(--color-danger-bright);
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
@@ -46,8 +46,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: rgba(163, 45, 45, 0.1);
-  border-bottom: 1px solid rgba(163, 45, 45, 0.2);
+  background: rgb(var(--danger-rgb) / 0.1);
+  border-bottom: 1px solid rgb(var(--danger-rgb) / 0.2);
   flex-shrink: 0;
 
   &__text {

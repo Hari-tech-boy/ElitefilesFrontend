@@ -2,8 +2,8 @@
   "name": "EliteFiles",
   "short_name": "EliteFiles",
   "description": "Share documents safely. Auto-deletes after printing.",
-  "theme_color": "#0F2942",
-  "background_color": "#0F2942",
+  "theme_color": "#0A1030",
+  "background_color": "#0A1030",
   "display": "standalone",
   "start_url": "/",
   "icons": [

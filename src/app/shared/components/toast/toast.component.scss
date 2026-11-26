@@ -28,7 +28,7 @@
   font-size: 0.9rem;
   font-weight: 600;
   color: #fff;
-  background: rgba(16, 40, 66, 0.92);
+  background: rgb(var(--deep-2-rgb) / 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--color-border-strong);

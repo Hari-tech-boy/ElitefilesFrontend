@@ -26,7 +26,7 @@ import { AuthService } from '../../core/services/auth.service';
         <svg class="brand__mark" viewBox="0 0 120 140" aria-hidden="true">
           <defs>
             <linearGradient id="hdr-face" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#5aa8f0" /><stop offset="1" stop-color="#1d5a9c" />
+              <stop offset="0" stop-color="#818CF8" /><stop offset="1" stop-color="#4F46E5" />
             </linearGradient>
           </defs>
           <path d="M60 4 L112 20 V62 C112 98 90 122 60 136 C30 122 8 98 8 62 V20 Z" fill="url(#hdr-face)" />
@@ -87,7 +87,7 @@ import { AuthService } from '../../core/services/auth.service';
       align-items: center;
       gap: 16px;
       padding: 0 16px;
-      background: linear-gradient(180deg, rgba(10, 29, 49, 0.88), rgba(10, 29, 49, 0.7));
+      background: linear-gradient(180deg, rgb(var(--deep-rgb) / 0.88), rgb(var(--deep-rgb) / 0.7));
       backdrop-filter: blur(16px) saturate(150%);
       -webkit-backdrop-filter: blur(16px) saturate(150%);
       border-bottom: 1px solid var(--color-border);
@@ -109,7 +109,7 @@ import { AuthService } from '../../core/services/auth.service';
     .brand__mark {
       width: 28px;
       height: 32px;
-      filter: drop-shadow(0 4px 10px rgba(55, 138, 221, 0.5));
+      filter: drop-shadow(0 4px 10px rgb(var(--accent-rgb) / 0.5));
       transition: transform var(--transition-base);
     }
     .brand__name span { color: var(--color-accent-bright); }
@@ -129,7 +129,7 @@ import { AuthService } from '../../core/services/auth.service';
         font-size: 0.92rem;
         transition: color var(--transition-fast), background var(--transition-fast);
         &:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-        &.is-active { color: #fff; background: rgba(55, 138, 221, 0.18); }
+        &.is-active { color: #fff; background: rgb(var(--accent-rgb) / 0.18); }
       }
     }
 
@@ -147,7 +147,7 @@ import { AuthService } from '../../core/services/auth.service';
       font-weight: 800;
       color: var(--color-primary);
       background: var(--grad-pro);
-      box-shadow: 0 4px 14px rgba(239, 159, 39, 0.35);
+      box-shadow: 0 4px 14px rgb(var(--pro-rgb) / 0.35);
       transition: transform var(--transition-fast);
       &:hover { color: var(--color-primary); transform: translateY(-1px); }
     }
@@ -178,7 +178,7 @@ import { AuthService } from '../../core/services/auth.service';
       grid-template-columns: repeat(3, 1fr);
       padding: 6px;
       border-radius: 22px;
-      background: rgba(16, 40, 66, 0.82);
+      background: rgb(var(--deep-2-rgb) / 0.82);
       backdrop-filter: blur(18px) saturate(160%);
       -webkit-backdrop-filter: blur(18px) saturate(160%);
       border: 1px solid var(--color-border-strong);
@@ -210,8 +210,8 @@ import { AuthService } from '../../core/services/auth.service';
       &:active svg { transform: scale(0.88); }
       &.is-active {
         color: #fff;
-        background: rgba(55, 138, 221, 0.22);
-        svg { transform: translateY(-1px); filter: drop-shadow(0 2px 6px rgba(55, 138, 221, 0.7)); }
+        background: rgb(var(--accent-rgb) / 0.22);
+        svg { transform: translateY(-1px); filter: drop-shadow(0 2px 6px rgb(var(--accent-rgb) / 0.7)); }
       }
     }
   `],

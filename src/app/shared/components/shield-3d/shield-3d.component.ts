@@ -34,9 +34,9 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
           <svg class="layer layer--front" viewBox="0 0 120 140">
             <defs>
               <linearGradient id="sf-face" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#5aa8f0" />
-                <stop offset="0.55" stop-color="#2f74c4" />
-                <stop offset="1" stop-color="#174a82" />
+                <stop offset="0" stop-color="#A5B4FC" />
+                <stop offset="0.5" stop-color="#6366F1" />
+                <stop offset="1" stop-color="#3730A3" />
               </linearGradient>
               <linearGradient id="sf-rim" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stop-color="rgba(255,255,255,0.7)" />
@@ -49,8 +49,8 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
               <path class="shackle" d="M-13 -6 V-17 a13 13 0 0 1 26 0 V-6"
                     fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" />
               <rect x="-19" y="-7" width="38" height="30" rx="7" fill="#fff" />
-              <circle cx="0" cy="6" r="4.2" fill="#2f74c4" />
-              <rect x="-1.6" y="7" width="3.2" height="8" rx="1.6" fill="#2f74c4" />
+              <circle cx="0" cy="6" r="4.2" fill="#4F46E5" />
+              <rect x="-1.6" y="7" width="3.2" height="8" rx="1.6" fill="#4F46E5" />
             </g>
           </svg>
           <!-- moving light sheen across the face -->
@@ -99,7 +99,7 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
     }
     .layer--depth {
       transform: translateZ(calc(var(--z) * 1px));
-      path { fill: #0e3a66; stroke: #0b2f53; stroke-width: 2; }
+      path { fill: #2E2A7A; stroke: #1E1B4B; stroke-width: 2; }
     }
     .layer--front {
       transform: translateZ(1px);
@@ -128,7 +128,7 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
       position: absolute;
       inset: 15%;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(55, 138, 221, 0.55), transparent 70%);
+      background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.55), transparent 70%);
       filter: blur(18px);
       z-index: -1;
       transition: background var(--dur-slow) var(--ease-out);
@@ -152,7 +152,7 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
     [data-state='locking'] .glow { animation: glow-pulse 1.2s var(--ease-in-out) infinite; }
 
     [data-state='locked'] .shackle { transform: none; }
-    [data-state='locked'] .glow { background: radial-gradient(circle, rgba(29, 158, 117, 0.6), transparent 70%); }
+    [data-state='locked'] .glow { background: radial-gradient(circle, rgb(var(--success-rgb) / 0.6), transparent 70%); }
     [data-state='locked'] .tilt { animation: seal 900ms var(--ease-spring) both, sway 9s var(--ease-in-out) 900ms infinite; }
 
     [data-state='ended'] { filter: grayscale(0.85) brightness(0.75); }

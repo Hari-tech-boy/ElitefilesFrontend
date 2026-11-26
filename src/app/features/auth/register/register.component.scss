@@ -158,7 +158,7 @@
 
   &[data-level='1'] { --meter: var(--color-danger-bright); i:nth-child(-n + 1)::after { transform: none; } }
   &[data-level='2'] { --meter: var(--color-warning); i:nth-child(-n + 2)::after { transform: none; } }
-  &[data-level='3'] { --meter: #3fd1a1; i::after { transform: none; } }
+  &[data-level='3'] { --meter: var(--color-success-bright); i::after { transform: none; } }
 }
 
 // Password checklist: grey circle -> green tick as each rule is met
@@ -176,7 +176,7 @@
     color: var(--color-text-muted);
     transition: color var(--transition-fast);
 
-    &.ok { color: #3fd1a1; }
+    &.ok { color: var(--color-success-bright); }
   }
 }
 

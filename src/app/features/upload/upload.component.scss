@@ -31,7 +31,7 @@
   &__fill { height: 100%; border-radius: inherit; background: var(--grad-accent); transition: width var(--transition-slow); }
 
   &--full {
-    border-color: rgba(239, 159, 39, 0.4);
+    border-color: rgb(var(--pro-rgb) / 0.4);
     .usage__fill { background: var(--grad-pro); }
   }
 }
@@ -134,10 +134,10 @@
     overflow: hidden;
     border-radius: var(--radius-md);
     color: var(--color-accent-bright);
-    background: rgba(55, 138, 221, 0.16);
+    background: rgb(var(--accent-rgb) / 0.16);
 
     img { width: 100%; height: 100%; object-fit: cover; }
-    &--pdf { color: #f08a8a; background: rgba(224, 85, 85, 0.15); }
+    &--pdf { color: var(--color-danger-bright); background: rgb(var(--danger-bright-rgb) / 0.15); }
   }
 
   &__ext { position: absolute; bottom: 5px; font-size: 0.55rem; font-weight: 800; letter-spacing: 0.06em; }
@@ -158,8 +158,8 @@
     border-radius: var(--radius-pill);
     font-size: 0.7rem;
     font-weight: 700;
-    color: #6cb0f0;
-    background: rgba(55, 138, 221, 0.2);
+    color: var(--color-accent-soft);
+    background: rgb(var(--accent-rgb) / 0.2);
   }
 
   &__remove { flex: none; width: 44px; height: 44px; }
@@ -183,7 +183,7 @@
     height: 36px;
     border-radius: var(--radius-sm);
     color: var(--color-accent-bright);
-    background: rgba(55, 138, 221, 0.16);
+    background: rgb(var(--accent-rgb) / 0.16);
   }
 
   &__title { font-size: 1rem; font-weight: 700; }
@@ -202,7 +202,7 @@
       margin-top: 0;
       font-size: 0.9rem;
       font-weight: 600;
-      color: #3fd1a1;
+      color: var(--color-success-bright);
     }
   }
 

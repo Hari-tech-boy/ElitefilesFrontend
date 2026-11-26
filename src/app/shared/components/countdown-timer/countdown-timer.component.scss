@@ -7,19 +7,19 @@
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  background: rgba(55, 138, 221, 0.15);
+  background: rgb(var(--accent-rgb) / 0.15);
   color: var(--color-accent);
   transition: all var(--transition-base);
 
   &--danger {
-    background: rgba(163, 45, 45, 0.2);
-    color: #E05555;
+    background: rgb(var(--danger-rgb) / 0.2);
+    color: var(--color-danger-bright);
   }
 
   &--critical {
     animation: pulse 1.5s ease-in-out infinite;
-    background: rgba(163, 45, 45, 0.3);
-    color: #FF6B6B;
+    background: rgb(var(--danger-rgb) / 0.3);
+    color: var(--color-danger-bright);
   }
 
   &__icon { font-size: 1.25rem; }

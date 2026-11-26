@@ -62,7 +62,7 @@
     font-weight: 700;
 
     .wstep__mark {
-      border: 2px solid rgba(55, 138, 221, 0.25);
+      border: 2px solid rgb(var(--accent-rgb) / 0.25);
       &::after {
         content: '';
         position: absolute;

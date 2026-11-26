@@ -63,7 +63,7 @@ svg {
 
   @media (min-width: 768px) { padding: 18px; }
 
-  &--pro { border-color: rgba(239, 159, 39, 0.4); }
+  &--pro { border-color: rgb(var(--pro-rgb) / 0.4); }
 
   &__icon {
     display: grid;
@@ -75,9 +75,9 @@ svg {
 
     svg { width: 18px; height: 18px; }
 
-    &--blue  { background: rgba(55, 138, 221, 0.18); color: var(--color-accent-bright); }
-    &--green { background: rgba(29, 158, 117, 0.18); color: #3fd1a1; }
-    &--gold  { background: rgba(239, 159, 39, 0.16); color: #F5C451; }
+    &--blue  { background: rgb(var(--accent-rgb) / 0.18); color: var(--color-accent-bright); }
+    &--green { background: rgb(var(--success-rgb) / 0.18); color: var(--color-success-bright); }
+    &--gold  { background: rgb(var(--pro-rgb) / 0.16); color: var(--color-pro-light); }
   }
 
   &__value {
@@ -102,7 +102,7 @@ svg {
   &__link {
     font-size: 0.85rem;
     font-weight: 700;
-    color: #F5C451;
+    color: var(--color-pro-light);
   }
 
   // Tiny quota bar; scaleX animates on the GPU (no width/layout changes)
@@ -349,7 +349,7 @@ svg {
   flex-direction: column;
   gap: 18px;
   overflow: hidden;
-  border-color: rgba(239, 159, 39, 0.35);
+  border-color: rgb(var(--pro-rgb) / 0.35);
 
   &::before {
     content: '';
@@ -366,7 +366,7 @@ svg {
     width: 180px;
     height: 180px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(239, 159, 39, 0.22), transparent 70%);
+    background: radial-gradient(circle, rgb(var(--pro-rgb) / 0.22), transparent 70%);
     pointer-events: none;
   }
 
@@ -393,7 +393,7 @@ svg {
         content: '✓';
         position: absolute;
         left: 0;
-        color: #F5C451;
+        color: var(--color-pro-light);
         font-weight: 800;
       }
     }
@@ -405,7 +405,7 @@ svg {
     width: 100%;
     color: var(--color-primary);
     background: var(--grad-pro);
-    box-shadow: 0 8px 24px rgba(239, 159, 39, 0.3);
+    box-shadow: 0 8px 24px rgb(var(--pro-rgb) / 0.3);
 
     &:hover { color: var(--color-primary); } // stay dark on gold (contrast)
   }

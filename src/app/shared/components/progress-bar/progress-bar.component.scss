@@ -11,7 +11,7 @@
     height: 10px;
     padding: 2px;
     border-radius: var(--radius-pill);
-    background: rgba(10, 29, 49, 0.6);
+    background: rgb(var(--deep-rgb) / 0.6);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--color-border);
   }
 
@@ -21,8 +21,8 @@
     height: 100%;
     min-width: 6px;
     border-radius: inherit;
-    background: linear-gradient(90deg, #2f74c4, #4c9bea 60%, #7dbaf2);
-    box-shadow: 0 0 12px rgba(91, 163, 232, 0.6);
+    background: linear-gradient(90deg, #5B7CFF, var(--color-accent) 50%, var(--color-violet));
+    box-shadow: 0 0 12px rgb(var(--accent-bright-rgb) / 0.6);
     transition: width 450ms var(--ease-out), background var(--dur-base) var(--ease-out);
 
     // moving light inside the fill
@@ -36,8 +36,8 @@
     }
 
     &--done {
-      background: linear-gradient(90deg, #178a66, #25b386 60%, #3fd1a1);
-      box-shadow: 0 0 12px rgba(63, 209, 161, 0.55);
+      background: linear-gradient(90deg, var(--color-success), var(--color-success-bright) 60%, var(--color-success-bright));
+      box-shadow: 0 0 12px rgb(var(--success-bright-rgb) / 0.55);
       &::after { animation: none; opacity: 0; }
     }
   }
