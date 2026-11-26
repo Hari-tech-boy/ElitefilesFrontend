@@ -34,5 +34,16 @@ export interface RefreshResponse {
   success: boolean;
   data: {
     accessToken: string;
+    user?: User; // sent since 26 Nov 2026 (used to restore the session on reload)
   };
+}
+
+/**
+ * What: turns the user object from the server into the app's `User`.
+ * Why: the backend sends `id`, while this app's type (and code) uses
+ *      `userId`. Every place that stores a user goes through here, so
+ *      `authUser().userId` is always filled.
+ */
+export function toUser(raw: User & { id?: number }): User {
+  return { ...raw, userId: raw.userId ?? (raw.id as number) };
 }
