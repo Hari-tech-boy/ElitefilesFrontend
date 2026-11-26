@@ -41,6 +41,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": { "port": 4204 },
           "configurations": {
             "production": { "buildTarget": "elitefiles:build:production" },
             "development": { "buildTarget": "elitefiles:build:development" }

@@ -3,7 +3,7 @@
 // ============================================================================
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:3000/api',
-  socketUrl: 'http://localhost:3000',
-  frontendUrl: 'http://localhost:4200',
+  apiUrl: 'http://localhost:6001/api',
+  socketUrl: 'http://localhost:6001',
+  frontendUrl: 'http://localhost:4204',
 };
