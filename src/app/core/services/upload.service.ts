@@ -6,7 +6,7 @@ import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/ht
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ShareResult } from '../models/share.model';
-import { uploadStage, uploadProgress, uploadResult, uploadPassword, uploadError } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, uploadError, setLastShare } from '../../state/upload/upload.state';
 
 // Server error codes that mean "today's usage changed" — refresh the usage bar
 const USAGE_ERROR_CODES = new Set(['DAILY_LIMIT_REACHED']);
@@ -54,10 +54,10 @@ export class UploadService {
         if (event.type === HttpEventType.Response) {
           const body = event.body;
           if (body?.success && body.data) {
-            uploadResult.set(body.data);
-            if (body.data.password) {
-              uploadPassword.set(body.data.password);
-            }
+            // Hand the new share (incl. the one-time password) to share-success.
+            // Kept apart from the form state, which the upload page resets
+            // as soon as we navigate away.
+            setLastShare(body.data);
             uploadStage.set('DONE');
             this.router.navigate(['/share-success', body.data.token]);
           }

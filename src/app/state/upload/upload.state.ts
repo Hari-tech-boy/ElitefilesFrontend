@@ -5,16 +5,23 @@
 import { signal } from '@angular/core';
 import { UploadStage, ShareResult } from '../../core/models/share.model';
 
+// ── Upload FORM state (cleared whenever the upload page opens or closes) ────
 export const uploadStage = signal<UploadStage>('IDLE');
 export const uploadProgress = signal<number>(0);
 export const selectedFile = signal<File | null>(null);
+// What a PRO user types in the "custom password" box (empty = auto-generate)
 export const uploadPassword = signal<string>('');
 export const expiryMinutes = signal<number>(10);
-export const uploadResult = signal<ShareResult | null>(null);
 // Message from the server when an upload is rejected, e.g.
 // "Invalid expiry for the FREE plan. Allowed minutes: 5, 10"
 export const uploadError = signal<string>('');
 
+/**
+ * What: resets the upload form.
+ * Why: the upload page calls this when it opens and when it closes. It must
+ *      NOT touch `lastShare`, otherwise the share-success page (which opens
+ *      right as the upload page closes) would find the password already gone.
+ */
 export function resetUploadState(): void {
   uploadError.set('');
   uploadStage.set('IDLE');
@@ -22,5 +29,29 @@ export function resetUploadState(): void {
   selectedFile.set(null);
   uploadPassword.set('');
   expiryMinutes.set(10);
-  uploadResult.set(null);
+}
+
+// ── Hand-off from upload to share-success (holds the real password) ────────
+// Set once by UploadService after a successful upload; read ONCE by the
+// share-success page with takeLastShare(). The full password exists only in
+// browser memory, only until that page has taken it.
+const lastShare = signal<ShareResult | null>(null);
+
+/** Called by UploadService when POST /upload succeeds. */
+export function setLastShare(result: ShareResult): void {
+  lastShare.set(result);
+}
+
+/**
+ * What: gives the share-success page the new share (with password) and
+ *       clears it from shared state, so it can be read only once.
+ * Why: "shown only once" — after Priya leaves the success page, no other
+ *      page (or a later visit) can read her password from memory.
+ * Returns null if the token does not match (e.g. opening an old
+ * /share-success link, or after a page reload).
+ */
+export function takeLastShare(token: string): ShareResult | null {
+  const r = lastShare();
+  lastShare.set(null);
+  return r && r.token === token ? r : null;
 }

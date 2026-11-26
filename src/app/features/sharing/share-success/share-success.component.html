@@ -16,8 +16,14 @@
           </button>
         </div>
       } @else {
-        <p class="password-box__hint">Password hint: {{ result()?.passwordHint }}...</p>
-        <p class="password-box__note">Auto-generated password was sent with the share</p>
+        <!-- Reached after a reload or from an old link: the password is not kept anywhere -->
+        @if (status()?.passwordHint; as hint) {
+          <p class="password-box__hint">Password starts with: {{ hint }}…</p>
+        }
+        <p class="password-box__note">
+          The full password is shown only once, right after upload, and is not stored.
+          If you did not save it, delete this file below and upload it again.
+        </p>
       }
     </div>
 

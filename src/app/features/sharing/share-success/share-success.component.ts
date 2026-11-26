@@ -3,11 +3,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ShareService } from '../../../core/services/share.service';
 import { SocketService } from '../../../core/services/socket.service';
 import { authUser, accessToken } from '../../../state/auth/auth.state';
-import { uploadResult, uploadPassword } from '../../../state/upload/upload.state';
+import { takeLastShare } from '../../../state/upload/upload.state';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { CountdownTimerComponent } from '../../../shared/components/countdown-timer/countdown-timer.component';
 import { showToast } from '../../../shared/components/toast/toast.component';
-import { ShareStatus } from '../../../core/models/share.model';
+import { ShareStatus, ShareResult } from '../../../core/models/share.model';
 import { formatDurationText } from '../../../shared/utils/format-duration';
 
 @Component({
@@ -25,8 +25,11 @@ export class ShareSuccessComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   user = authUser;
-  result = uploadResult;
-  password = uploadPassword;
+  // The share we just created, taken once from upload state in ngOnInit.
+  // null after a page reload or when opening an old /share-success link.
+  result = signal<ShareResult | null>(null);
+  // Full password: lives only in this page. Gone when Priya navigates away.
+  password = computed(() => this.result()?.password ?? '');
   token = signal('');
   status = signal<ShareStatus | null>(null);
   revoking = signal(false);
@@ -40,21 +43,37 @@ export class ShareSuccessComponent implements OnInit {
     return r?.shareUrl || `${location.origin}/share/${this.token()}`;
   });
 
-  whatsappUrl = computed(() => {
-    const url = this.shareUrl();
-    const pw = this.password();
+  // Seconds left: from the upload response, else from GET /status (reload case)
+  private secondsLeft = computed(() => {
     const r = this.result();
-    // "Valid for 10 min" / "Valid for 7 days" (PRO shares can be long)
-    const seconds = r ? (new Date(r.expiresAt).getTime() - Date.now()) / 1000 : 600;
-    const text = encodeURIComponent(
-      `Here is my secure document: ${url}\nPassword: ${pw}\nValid for ${formatDurationText(seconds)}`
-    );
-    return `https://wa.me/?text=${text}`;
+    if (r?.expiresAt) return (new Date(r.expiresAt).getTime() - Date.now()) / 1000;
+    return this.status()?.remainingSeconds ?? null;
+  });
+
+  /**
+   * What: the pre-filled WhatsApp message for the print shop.
+   * Example: "Here is my secure document: http://…/share/<token>
+   *           Password: Marks2026
+   *           Valid for 7 days"
+   * Lines we do not know (no password after a reload, no expiry yet) are left out
+   * instead of showing "Password: " empty or a wrong "10 min".
+   */
+  whatsappUrl = computed(() => {
+    const lines = [`Here is my secure document: ${this.shareUrl()}`];
+    const pw = this.password();
+    if (pw) lines.push(`Password: ${pw}`);
+    const secs = this.secondsLeft();
+    if (secs !== null && secs > 0) lines.push(`Valid for ${formatDurationText(secs)}`);
+    return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
   });
 
   ngOnInit(): void {
     const tk = this.route.snapshot.paramMap.get('token') || '';
     this.token.set(tk);
+
+    // Take the just-created share (with its one-time password). Only works
+    // right after an upload of THIS token; afterwards it is cleared everywhere.
+    this.result.set(takeLastShare(tk));
 
     // Connect owner socket for live updates
     const u = this.user();
