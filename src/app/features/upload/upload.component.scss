@@ -21,13 +21,13 @@
   padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--fg-rgb) / 0.04);
   font-size: 0.875rem;
 
   &__row { flex: 1 1 100%; display: flex; justify-content: space-between; gap: 8px; }
-  &__text { color: var(--color-text-secondary); strong { color: #fff; } }
+  &__text { color: var(--color-text-secondary); strong { color: var(--color-text-primary); } }
   &__link { font-weight: 700; color: var(--color-warning); }
-  &__track { flex: 1 1 100%; height: 4px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  &__track { flex: 1 1 100%; height: 4px; border-radius: var(--radius-pill); background: rgb(var(--fg-rgb) / 0.08); overflow: hidden; }
   &__fill { height: 100%; border-radius: inherit; background: var(--grad-accent); transition: width var(--transition-slow); }
 
   &--full {
@@ -89,11 +89,11 @@
 
   &__label { font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); }
 
-  &__step--done &__dot { color: #fff; border-color: transparent; background: var(--grad-success); }
+  &__step--done &__dot { color: var(--color-on-success); border-color: transparent; background: var(--grad-success); }
   &__step--done &__label { color: var(--color-text-secondary); }
 
   &__step--current &__dot {
-    color: #fff;
+    color: var(--color-on-accent);
     border-color: transparent;
     background: var(--grad-accent);
     box-shadow: var(--shadow-glow-accent);
@@ -109,7 +109,7 @@
       animation: ring 2s var(--ease-out) infinite;
     }
   }
-  &__step--current &__label { color: #fff; }
+  &__step--current &__label { color: var(--color-text-primary); }
 }
 
 @keyframes ring {
@@ -191,7 +191,7 @@
   padding: 0 18px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--fg-rgb) / 0.04);
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -211,13 +211,16 @@
     transition: opacity var(--transition-base), transform var(--dur-base) var(--ease-spring);
   }
 
-  @media (hover: hover) { &:hover { color: #fff; } }
+  @media (hover: hover) { &:hover { color: var(--color-text-primary); } }
   &:active { transform: scale(0.95); }
 
-  &--on {
-    color: #fff;
-    &::before { opacity: 1; transform: none; }
+  &--on,
+  &--on:hover {
+    // the hover rule above must not change the text on the filled chip
+    // (in Paper & Ink the hover colour is navy: invisible on navy)
+    color: var(--color-on-accent);
   }
+  &--on::before { opacity: 1; transform: none; }
 }
 
 // ── CTA: sticky glass bar on phones (above the bottom nav), plain on PCs ──

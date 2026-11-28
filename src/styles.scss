@@ -11,12 +11,19 @@
 // ============================================================================
 
 // ── Design tokens ────────────────────────────────────────────────────────────
+// The three Pro themes (Paper & Ink, Vault Teal, Ruby Seal) override the
+// :root variables below; see src/themes.scss and core/services/theme.service.ts.
+@use 'themes';
+
 :root {
-  // ── Theme: ROYAL SAPPHIRE (chosen by Hari, 26 Nov 2026) ──────────────────
+  // ── Theme: ROYAL SAPPHIRE (default, chosen by Hari, 26 Nov 2026) ─────────
   // Deep indigo night, electric indigo-violet actions, emerald success,
   // gold for Pro. Every colour in the app comes from here: components use
-  // these variables (and the *-rgb channels for transparent tints), so a
-  // future theme change is a one-file edit.
+  // these variables (and the *-rgb channels for transparent tints).
+  // Pro users can switch theme: src/themes.scss overrides these same
+  // variables for [data-theme='paper' | 'vault' | 'ruby'] on <html>.
+  // A new colour in a component MUST be one of these variables, otherwise
+  // it breaks in the other themes (white text vanishes on the light one).
 
   // Channels for tints: rgb(var(--accent-rgb) / 0.2)
   --accent-rgb: 99 102 241;          // indigo
@@ -34,6 +41,8 @@
   --surface-rgb: 21 28 71;
   --surface-2-rgb: 28 37 96;
   --surface-3-rgb: 35 46 112;
+  --fg-rgb: 255 255 255;             // foreground wash: rgb(var(--fg-rgb) / 0.08) instead of rgba(255,255,255,.08)
+  --shadow-rgb: 0 0 0;               // shadow colour
 
   // Brand palette
   --color-primary: #0A1030;
@@ -54,6 +63,17 @@
   --color-pro-light: #FCD34D;
   --color-surface: #151C47;
   --color-surface-hover: #1C2560;
+
+  // Text ON coloured fills (buttons, badges)
+  --color-on-accent: #FFFFFF;        // on --grad-accent / --color-accent
+  --color-on-success: #FFFFFF;       // on --grad-success
+  --color-on-danger: #FFFFFF;        // on --grad-danger
+  --color-on-pro: #2A1A00;           // on --grad-pro (gold)
+
+  // Ambient background glows (the two blurred blobs behind the page)
+  --ambient-1: rgb(var(--accent-rgb) / 0.6);
+  --ambient-2: rgb(var(--violet-rgb) / 0.45);
+  --featured-tint-alpha: 0.2;        // accent tint at the top of a highlighted card (Pro plan)
 
   // Text
   --color-text-primary: #FFFFFF;
@@ -86,12 +106,12 @@
   --radius-pill: 999px;
 
   // Depth
-  --shadow-sm: 0 2px 8px rgb(0 0 0 / 0.3);
-  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.34);
-  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.45);
+  --shadow-sm: 0 2px 8px rgb(var(--shadow-rgb) / 0.3);
+  --shadow-md: 0 8px 24px rgb(var(--shadow-rgb) / 0.34);
+  --shadow-lg: 0 18px 48px rgb(var(--shadow-rgb) / 0.45);
   --shadow-glow-accent: 0 8px 28px rgb(var(--accent-rgb) / 0.45);
   --shadow-glow-success: 0 8px 28px rgb(var(--success-rgb) / 0.4);
-  --inner-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --inner-highlight: inset 0 1px 0 rgb(var(--fg-rgb) / 0.08);
 
   // Motion
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       // smooth stop (most UI)
@@ -161,13 +181,13 @@ body::after {
 body::before {
   top: -30vmax;
   left: -25vmax;
-  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.6) 0%, transparent 65%);
+  background: radial-gradient(circle, var(--ambient-1) 0%, transparent 65%);
   animation: aurora-a 22s var(--ease-in-out) infinite alternate;
 }
 body::after {
   bottom: -35vmax;
   right: -30vmax;
-  background: radial-gradient(circle, rgb(var(--violet-rgb) / 0.45) 0%, transparent 65%);
+  background: radial-gradient(circle, var(--ambient-2) 0%, transparent 65%);
   animation: aurora-b 28s var(--ease-in-out) infinite alternate;
 }
 @keyframes aurora-a { to { transform: translate3d(18vmax, 12vmax, 0) scale(1.12); } }
@@ -333,9 +353,9 @@ img {
 
   &--active  { background: rgb(var(--success-rgb) / 0.18); color: var(--color-success-bright); }
   &--opened  { background: rgb(var(--accent-rgb) / 0.2);  color: var(--color-accent-soft); }
-  &--expired { background: rgba(255, 255, 255, 0.08); color: var(--color-text-secondary); }
-  &--danger  { background: rgb(var(--danger-rgb) / 0.22);  color: var(--color-danger-bright); }
-  &--pro     { background: var(--grad-pro); color: var(--color-primary); box-shadow: 0 4px 14px rgb(var(--pro-rgb) / 0.35); }
+  &--expired { background: rgb(var(--fg-rgb) / 0.08); color: var(--color-text-secondary); }
+  &--danger  { background: rgb(var(--danger-rgb) / 0.22);  color: var(--color-danger-soft); } // soft = readable on the red tint in every theme
+  &--pro     { background: var(--grad-pro); color: var(--color-on-pro); box-shadow: 0 4px 14px rgb(var(--pro-rgb) / 0.35); }
 }
 
 @keyframes live-dot {
@@ -371,7 +391,7 @@ img {
 
   &::placeholder { color: var(--color-text-muted); }
 
-  &:hover { border-color: rgba(255, 255, 255, 0.24); }
+  &:hover { border-color: rgb(var(--fg-rgb) / 0.24); }
 
   &:focus {
     outline: none;
@@ -412,18 +432,20 @@ img {
   border-radius: var(--radius-md);
   font-weight: 700;
   font-size: 0.95rem;
-  color: #fff;
+  color: var(--color-on-accent);
   background: var(--grad-accent);
   box-shadow: var(--shadow-glow-accent), var(--inner-highlight);
   transition: transform var(--transition-fast), box-shadow var(--transition-base), filter var(--transition-fast);
 
-  &:hover { color: #fff; filter: brightness(1.08); }
+  &:hover { color: var(--color-on-accent); filter: brightness(1.08); }
   &:active { transform: scale(0.97); }
 
   &--ghost {
-    background: rgba(255, 255, 255, 0.06);
+    color: var(--color-text-primary);
+    background: rgb(var(--fg-rgb) / 0.06);
     border: 1px solid var(--color-border-strong);
     box-shadow: none;
+    &:hover { color: var(--color-text-primary); }
   }
 }
 
@@ -436,7 +458,7 @@ img {
   color: var(--color-text-secondary);
   transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 
-  &:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  &:hover { background: rgb(var(--fg-rgb) / 0.08); color: var(--color-text-primary); }
   &:active { transform: scale(0.92); }
 }
 
@@ -444,7 +466,7 @@ img {
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--fg-rgb) / 0.06);
   border-radius: var(--radius-md);
 
   &::after {
@@ -452,7 +474,7 @@ img {
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--fg-rgb) / 0.08), transparent);
     animation: shimmer 1.4s var(--ease-in-out) infinite;
   }
 }
@@ -462,9 +484,9 @@ img {
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--fg-rgb) / 0.14);
   border-radius: 8px;
-  &:hover { background: rgba(255, 255, 255, 0.24); }
+  &:hover { background: rgb(var(--fg-rgb) / 0.24); }
 }
 
 // ── Entrance animations ──────────────────────────────────────────────────────

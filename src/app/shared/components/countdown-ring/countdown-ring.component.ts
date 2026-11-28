@@ -47,7 +47,7 @@ import { formatClock } from '../../utils/format-duration';
 
     svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
     circle { fill: none; stroke-width: 8; stroke-linecap: round; }
-    .track { stroke: rgba(255, 255, 255, 0.08); }
+    .track { stroke: rgb(var(--fg-rgb) / 0.08); }
     .bar {
       stroke: var(--c);
       stroke-dasharray: 100;
@@ -68,7 +68,7 @@ import { formatClock } from '../../utils/format-duration';
       font-size: calc(var(--size) * 0.2);
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
-      color: #fff;
+      color: var(--color-text-primary);
     }
     .caption {
       margin-top: 2px;

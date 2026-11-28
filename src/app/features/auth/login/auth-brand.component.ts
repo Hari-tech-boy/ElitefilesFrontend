@@ -85,7 +85,7 @@ import { Shield3dComponent } from '../../../shared/components/shield-3d/shield-3
     .chips li {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
       border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong);
-      background: rgba(255, 255, 255, 0.05); font-size: 0.75rem; font-weight: 600; color: var(--color-text-secondary);
+      background: rgb(var(--fg-rgb) / 0.05); font-size: 0.75rem; font-weight: 600; color: var(--color-text-secondary);
     }
     .chips li svg { color: var(--color-accent-bright); }
 

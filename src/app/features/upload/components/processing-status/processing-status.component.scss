@@ -58,7 +58,7 @@
 
   // in progress: a spinning arc around the circle
   &--active {
-    color: #fff;
+    color: var(--color-text-primary);
     font-weight: 700;
 
     .wstep__mark {
@@ -82,7 +82,7 @@
 
     .wstep__mark {
       border: 0;
-      color: #fff;
+      color: var(--color-on-success);
       background: var(--grad-success);
       animation: pop var(--dur-slow) var(--ease-spring) both;
     }

@@ -23,7 +23,7 @@ import * as pdfjsLib from 'pdfjs-dist';
     .pdf-wrapper {
       width: 100%;
       overflow-y: auto;
-      background: #525659;
+      background: #525659; /* fixed on purpose: neutral PDF-viewer grey around the white paper, same in every theme */
       padding: 16px;
       display: flex;
       flex-direction: column;
@@ -34,7 +34,7 @@ import * as pdfjsLib from 'pdfjs-dist';
       width: 100%;
       max-width: 800px;
       display: block;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.4);
       user-select: none;
       -webkit-user-select: none;
     }

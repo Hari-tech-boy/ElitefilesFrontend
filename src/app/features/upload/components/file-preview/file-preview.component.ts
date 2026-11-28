@@ -128,7 +128,7 @@ type PreviewState = 'loading' | 'ready' | 'error';
       aspect-ratio: 210 / 297;
       background: var(--color-paper);
       border-radius: 4px;
-      box-shadow: 0 18px 40px rgb(var(--deep-rgb) / 0.55), 0 2px 6px rgb(var(--deep-rgb) / 0.4);
+      box-shadow: 0 18px 40px rgb(var(--shadow-rgb) / 0.42), 0 2px 6px rgb(var(--shadow-rgb) / 0.3), 0 0 0 1px rgb(var(--fg-rgb) / 0.06);
       overflow: hidden;
       transform: perspective(900px) rotateX(4deg);
       transform-origin: 50% 100%;

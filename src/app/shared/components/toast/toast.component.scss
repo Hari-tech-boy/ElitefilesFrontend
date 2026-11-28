@@ -27,7 +27,7 @@
   border-radius: var(--radius-md);
   font-size: 0.9rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text-primary);
   background: rgb(var(--deep-2-rgb) / 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -47,9 +47,10 @@
     flex-shrink: 0;
   }
 
-  &--success .toast__icon { background: var(--grad-success); box-shadow: var(--shadow-glow-success); }
-  &--error   .toast__icon { background: var(--grad-danger); }
-  &--info    .toast__icon { background: var(--grad-accent); }
+  // the glyph sits ON the coloured circle, so it uses the "on-fill" colour
+  &--success .toast__icon { background: var(--grad-success); color: var(--color-on-success); box-shadow: var(--shadow-glow-success); }
+  &--error   .toast__icon { background: var(--grad-danger);  color: var(--color-on-danger); }
+  &--info    .toast__icon { background: var(--grad-accent);  color: var(--color-on-accent); }
 
   &__text { flex: 1; line-height: 1.35; }
 }

@@ -86,7 +86,7 @@
     border-radius: var(--radius-pill);
     font-size: 0.9rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--color-on-accent);
     background: var(--grad-accent);
     box-shadow: var(--shadow-glow-accent), var(--inner-highlight);
     transition: transform var(--transition-base);

@@ -90,7 +90,7 @@
     color: var(--color-text-muted);
     transition: color var(--transition-fast), background var(--transition-fast);
 
-    &:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    &:hover { color: var(--color-text-primary); background: rgb(var(--fg-rgb) / 0.06); }
     &.is-on { color: var(--color-accent-bright); }
 
     svg {
@@ -139,7 +139,7 @@
     max-width: 56px;
     height: 4px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.1);
+    background: rgb(var(--fg-rgb) / 0.1);
     position: relative;
     overflow: hidden;
 
@@ -194,7 +194,7 @@
     width: 12px;
     height: 12px;
     fill: none;
-    stroke: #fff;
+    stroke: var(--color-on-success); // tick sits on the success fill
     stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;

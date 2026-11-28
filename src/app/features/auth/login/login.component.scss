@@ -89,7 +89,7 @@
     color: var(--color-text-muted);
     transition: color var(--transition-fast), background var(--transition-fast);
 
-    &:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    &:hover { color: var(--color-text-primary); background: rgb(var(--fg-rgb) / 0.06); }
     &.is-on { color: var(--color-accent-bright); }
 
     svg {

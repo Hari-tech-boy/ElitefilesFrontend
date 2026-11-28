@@ -33,11 +33,13 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
           <!-- front face -->
           <svg class="layer layer--front" viewBox="0 0 120 140">
             <defs>
+              <!-- face follows the theme's accent (Sapphire: #A5B4FC -> #6366F1 -> deep indigo) -->
               <linearGradient id="sf-face" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#A5B4FC" />
-                <stop offset="0.5" stop-color="#6366F1" />
-                <stop offset="1" stop-color="#3730A3" />
+                <stop offset="0" style="stop-color: var(--color-accent-soft)" />
+                <stop offset="0.5" style="stop-color: var(--color-accent)" />
+                <stop offset="1" style="stop-color: var(--shield-dark)" />
               </linearGradient>
+              <!-- rim stays white on purpose: it is light reflecting off the coloured shield, in every theme -->
               <linearGradient id="sf-rim" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stop-color="rgba(255,255,255,0.7)" />
                 <stop offset="1" stop-color="rgba(255,255,255,0.05)" />
@@ -47,10 +49,10 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
             <!-- padlock -->
             <g class="lock" transform="translate(60 76)">
               <path class="shackle" d="M-13 -6 V-17 a13 13 0 0 1 26 0 V-6"
-                    fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" />
-              <rect x="-19" y="-7" width="38" height="30" rx="7" fill="#fff" />
-              <circle cx="0" cy="6" r="4.2" fill="#4F46E5" />
-              <rect x="-1.6" y="7" width="3.2" height="8" rx="1.6" fill="#4F46E5" />
+                    fill="none" stroke-width="5.5" stroke-linecap="round" />
+              <rect class="lock-body" x="-19" y="-7" width="38" height="30" rx="7" />
+              <circle class="keyhole" cx="0" cy="6" r="4.2" />
+              <rect class="keyhole" x="-1.6" y="7" width="3.2" height="8" rx="1.6" />
             </g>
           </svg>
           <!-- moving light sheen across the face -->
@@ -72,6 +74,14 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
       width: var(--size);
       height: calc(var(--size) * 1.25);
       perspective: 700px;
+      /* Darker shades of the theme's accent for the 3D sides and keyhole.
+         Mixed with black on purpose: it is physical shading of the shield's
+         own colour, the same in every theme (Sapphire ~ #3730A3, #2E2A7A,
+         #1E1B4B, #4F46E5 as before). */
+      --shield-dark: color-mix(in srgb, var(--color-accent) 62%, black);
+      --shield-side: color-mix(in srgb, var(--color-accent) 47%, black);
+      --shield-edge: color-mix(in srgb, var(--color-accent) 30%, black);
+      --shield-keyhole: color-mix(in srgb, var(--color-accent) 85%, black);
     }
 
     .float {
@@ -99,15 +109,18 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
     }
     .layer--depth {
       transform: translateZ(calc(var(--z) * 1px));
-      path { fill: #2E2A7A; stroke: #1E1B4B; stroke-width: 2; }
+      path { fill: var(--shield-side); stroke: var(--shield-edge); stroke-width: 2; }
     }
     .layer--front {
       transform: translateZ(1px);
-      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+      filter: drop-shadow(0 10px 18px rgb(var(--shadow-rgb) / 0.35));
     }
 
     .lock { transform-box: fill-box; }
+    .lock-body { fill: var(--color-on-accent); }
+    .keyhole { fill: var(--shield-keyhole); }
     .shackle {
+      stroke: var(--color-on-accent);
       transform-box: fill-box;
       transform-origin: 85% 100%;
       transition: transform 500ms var(--ease-spring);
@@ -118,6 +131,7 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
       inset: 6% 10% 10%;
       transform: translateZ(2px);
       clip-path: polygon(50% 0, 100% 12%, 100% 55%, 50% 100%, 0 55%, 0 12%);
+      /* stays white on purpose: a light reflection on the coloured shield, in every theme */
       background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.35) 45%, transparent 60%);
       background-size: 250% 100%;
       animation: sheen 4.5s var(--ease-in-out) infinite;
@@ -141,7 +155,7 @@ export type ShieldState = 'idle' | 'locking' | 'locked' | 'ended';
       bottom: -10%;
       height: 10%;
       border-radius: 50%;
-      background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), transparent);
+      background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.45), transparent);
       animation: shadow 5.5s var(--ease-in-out) infinite;
     }
 

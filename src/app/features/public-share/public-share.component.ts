@@ -292,7 +292,7 @@ type ViewState =
       color: var(--color-text-secondary);
       transition: color var(--transition-fast), background var(--transition-fast);
     }
-    .pw__toggle:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .pw__toggle:hover { color: var(--color-text-primary); background: rgb(var(--fg-rgb) / 0.07); }
     .pw__toggle svg { width: 20px; height: 20px; }
 
     /* Trust row */
@@ -354,7 +354,7 @@ type ViewState =
       padding: 0 16px;
       border-radius: var(--radius-md);
       background: var(--grad-success);
-      color: #fff;
+      color: var(--color-on-success);
       font-weight: 700;
       font-size: 0.95rem;
       box-shadow: var(--shadow-glow-success), var(--inner-highlight);
@@ -379,12 +379,12 @@ type ViewState =
     .paper {
       width: 100%;
       max-width: 900px;
-      background: #fff;
+      background: var(--color-paper);
       border-radius: 4px;
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 6px 22px rgb(var(--shadow-rgb) / 0.35);
       overflow: hidden;
     }
-    .paper--wait { aspect-ratio: 1 / 1.414; max-width: 600px; background: rgba(255, 255, 255, 0.06); }
+    .paper--wait { aspect-ratio: 1 / 1.414; max-width: 600px; background: rgb(var(--fg-rgb) / 0.06); }
     .pdf-page-canvas {
       display: block;
       width: 100%;
@@ -416,8 +416,8 @@ type ViewState =
       .topbar,
       .site-footer,
       .page-no { display: none !important; }
-      :host { min-height: 0; background: white; }
-      .pdf-scroll-area { background: white; padding: 0; gap: 0; }
+      :host { min-height: 0; background: var(--color-paper); }
+      .pdf-scroll-area { background: var(--color-paper); padding: 0; gap: 0; }
       .paper { max-width: none; box-shadow: none; border-radius: 0; animation: none; break-inside: avoid; }
     }
   `]

@@ -18,7 +18,7 @@
   font-weight: 600;
   font-size: 0.9rem;
   border-radius: var(--radius-md);
-  &:hover { color: #fff; }
+  &:hover { color: var(--color-text-primary); }
 }
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@
     padding: 4px 12px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--color-border-strong);
-    background: rgba(255, 255, 255, 0.04);
+    background: rgb(var(--fg-rgb) / 0.04);
     color: var(--color-text-secondary);
     font-size: 0.78rem;
     font-weight: 600;
@@ -125,7 +125,7 @@
 // ── PRO highlight: glowing accent border + ribbon + slight scale ────────────
 .plan--pro {
   border-color: var(--color-border-accent);
-  background: linear-gradient(170deg, rgb(var(--accent-rgb) / 0.2) 0%, rgb(var(--surface-rgb) / 0.75) 55%);
+  background: linear-gradient(170deg, rgb(var(--accent-rgb) / var(--featured-tint-alpha)) 0%, rgb(var(--surface-rgb) / 0.75) 55%);
 
   // Soft glow behind the card that breathes (opacity only = cheap)
   &::before {
@@ -157,7 +157,7 @@
   padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--grad-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -205,7 +205,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  &--no { background: rgba(255, 255, 255, 0.06); color: var(--color-text-muted); }
+  &--no { background: rgb(var(--fg-rgb) / 0.06); color: var(--color-text-muted); }
 }
 
 .soon {
@@ -227,11 +227,11 @@
   &__item {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.03);
+    background: rgb(var(--fg-rgb) / 0.03);
     transition: border-color var(--transition-fast), background var(--transition-fast);
 
     & + & { margin-top: 10px; }
-    &[open] { border-color: var(--color-border-strong); background: rgba(255, 255, 255, 0.05); }
+    &[open] { border-color: var(--color-border-strong); background: rgb(var(--fg-rgb) / 0.05); }
   }
 
   summary {

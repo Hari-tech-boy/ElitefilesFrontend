@@ -57,7 +57,7 @@ export class RegisterComponent {
     const met = this.passwordRules().filter((r) => r.ok).length;
     if (met <= 1) return { level: 1, label: 'Weak', color: 'var(--color-danger-bright)' };
     if (met === 2) return { level: 2, label: 'Almost there', color: 'var(--color-warning)' };
-    return { level: 3, label: 'Strong', color: '#3fd1a1' };
+    return { level: 3, label: 'Strong', color: 'var(--color-success-bright)' };
   });
 
   // Mobile as plain 10 digits: drops spaces, dashes, "+91" or a leading 0,
