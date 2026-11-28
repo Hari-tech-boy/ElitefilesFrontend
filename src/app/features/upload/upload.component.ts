@@ -9,6 +9,7 @@ import { dailyUsage } from '../../state/share/share.state';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DragDropZoneComponent } from '../../shared/components/drag-drop-zone/drag-drop-zone.component';
 import { ProcessingStatusComponent, ProcessStep } from './components/processing-status/processing-status.component';
+import { FilePreviewComponent } from './components/file-preview/file-preview.component';
 import { formatDurationText } from '../../shared/utils/format-duration';
 import { showToast } from '../../shared/components/toast/toast.component';
 import { DailyUsage } from '../../core/models/share.model';
@@ -23,7 +24,7 @@ import {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent],
+  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -114,16 +115,10 @@ export class UploadComponent implements OnInit {
   // "Deleted from our server after 10 min" line under the expiry chips
   expiryText = computed(() => formatDurationText(this.expiry() * 60));
 
-  // Small thumbnail for image files, made in the browser only (never uploaded
-  // separately). The object URL is freed when the file changes or the page closes.
-  previewUrl = signal<string | null>(null);
-  private makePreview = effect((onCleanup) => {
-    const f = this.file();
-    if (!f || !this.isImage()) { this.previewUrl.set(null); return; }
-    const url = URL.createObjectURL(f);
-    this.previewUrl.set(url);
-    onCleanup(() => URL.revokeObjectURL(url));
-  });
+  // A problem the print preview found that would make the upload fail anyway
+  // (PDF with its own password, over 50 pages, damaged file). "Protect &
+  // Share" stays disabled while it is set. Filled by <app-file-preview>.
+  previewProblem = signal<string | null>(null);
 
   // While the server works (stage PROTECTING) we cannot see its exact step, so
   // a gentle timer lights up the next server step in the order the server
@@ -198,6 +193,7 @@ export class UploadComponent implements OnInit {
 
   removeFile(): void {
     selectedFile.set(null);
+    this.previewProblem.set(null);
   }
 
   onExpiryChange(value: number): void {
@@ -215,6 +211,7 @@ export class UploadComponent implements OnInit {
     }
 
     if (this.passwordError()) { showToast(this.passwordError(), 'error'); return; }
+    if (this.previewProblem()) { showToast(this.previewProblem()!, 'error'); return; }
 
     // FREE users never send a password; the server generates one
     const password = this.isPro() ? this.password().trim() : '';

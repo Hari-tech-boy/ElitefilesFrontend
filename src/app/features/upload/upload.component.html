@@ -51,28 +51,11 @@
     @if (!file()) {
       <app-drag-drop-zone class="rise" style="--i: 3" (fileSelected)="onFileSelected($event)" />
     } @else {
-      <div class="file card pop">
-        <div class="file__thumb" [class.file__thumb--pdf]="!isImage()" aria-hidden="true">
-          @if (previewUrl(); as src) {
-            <img [src]="src" alt="" width="52" height="52" />
-          } @else if (isImage()) {
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
-          } @else {
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
-            <span class="file__ext">PDF</span>
-          }
-        </div>
-        <div class="file__info">
-          <p class="file__name" [title]="file()!.name">{{ file()!.name }}</p>
-          <p class="file__meta">
-            <span>{{ fileSize() }}</span>
-            @if (isImage()) { <span class="file__chip">Image → PDF</span> }
-          </p>
-        </div>
-        <button type="button" class="icon-btn file__remove" (click)="removeFile()" aria-label="Remove this file">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
-      </div>
+      <!-- Print preview: the A4 page the shop will print, made on this device -->
+      <app-file-preview
+        [file]="file()!"
+        (problem)="previewProblem.set($event)"
+        (removed)="removeFile()" />
     }
 
     <!-- Step 2: settings -->
@@ -163,7 +146,7 @@
 
     <!-- Call to action: sticky glass bar on phones, normal button on bigger screens -->
     <div class="cta">
-      <app-button (click)="onUpload()" [disabled]="!file()">
+      <app-button (click)="onUpload()" [disabled]="!file() || !!previewProblem()">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
         Protect &amp; Share
       </app-button>
