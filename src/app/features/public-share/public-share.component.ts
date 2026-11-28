@@ -11,21 +11,23 @@ import { formatClock } from '../../shared/utils/format-duration';
 import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
 import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../shared/utils/pdfjs-loader';
+
+// pdf.js is loaded on demand by the shared loader (shared/utils/pdfjs-loader.ts)
 
 /**
- * What: loads pdf.js only when the print-shop page needs it (it is ~300 kB,
- * so it is not part of the app's first download any more).
- * The worker file is served by this app itself (copied from pdfjs-dist by
- * angular.json), not from a CDN, so the version always matches and the shop's
- * browser never contacts a third-party site. Loaded once, then cached.
+ * What: reads `attemptsLeft` from the server's 401 body ({ attemptsLeft: 3 }).
+ * Why so careful: the body is optional (older server, lockout not set up), so
+ * anything that is not a small whole number means "unknown" (null).
  */
-let pdfJsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
-function loadPdfJs() {
-  pdfJsPromise ??= import('pdfjs-dist').then(lib => {
-    lib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-    return lib;
-  });
-  return pdfJsPromise;
+async function readAttemptsLeft(response: Response): Promise<number | null> {
+  try {
+    const body = await response.json();
+    const n = body?.attemptsLeft;
+    return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+  } catch {
+    return null;
+  }
 }
 
 type ViewState =
@@ -33,6 +35,8 @@ type ViewState =
   | 'LOADING'
   | 'VIEWER'
   | 'WRONG_PASSWORD'
+  | 'TOO_MANY_TRIES'   // 429: in-memory limit hit, wait and try again
+  | 'LOCKED'           // 423: too many wrong passwords, link locked for good
   | 'EXPIRED'
   | 'NOT_FOUND';
 
@@ -49,7 +53,7 @@ type ViewState =
   imports: [FormsModule, Shield3dComponent, CountdownRingComponent, ButtonComponent],
   template: `
     <!-- ── PASSWORD ENTRY (also shown again after a wrong password) ── -->
-    @if (viewState() === 'PASSWORD_ENTRY' || viewState() === 'WRONG_PASSWORD') {
+    @if (viewState() === 'PASSWORD_ENTRY' || viewState() === 'WRONG_PASSWORD' || viewState() === 'TOO_MANY_TRIES') {
       <section class="screen">
         <div class="hero rise">
           <app-shield-3d [size]="120" state="idle" />
@@ -64,6 +68,16 @@ type ViewState =
           @if (viewState() === 'WRONG_PASSWORD') {
             <div class="form-error-banner" role="alert">
               Wrong password. Check it with the sender and try again.
+              @if (attemptsLeft() !== null) {
+                <strong class="tries-left">
+                  {{ attemptsLeft() }} {{ attemptsLeft() === 1 ? 'try' : 'tries' }} left before this link locks.
+                </strong>
+              }
+            </div>
+          }
+          @if (viewState() === 'TOO_MANY_TRIES') {
+            <div class="form-error-banner" role="alert">
+              Too many tries. Please wait 15 minutes, then try again.
             </div>
           }
 
@@ -201,6 +215,18 @@ type ViewState =
       </section>
     }
 
+    <!-- ── LOCKED: too many wrong passwords (file still exists, nobody can open it) ── -->
+    @if (viewState() === 'LOCKED') {
+      <section class="screen end">
+        <div class="pop"><app-shield-3d [size]="120" state="ended" /></div>
+        <div class="end__text rise" style="--i: 1" role="alert">
+          <h1>This link is locked</h1>
+          <p>Too many wrong passwords were typed, so we locked this link to protect the document.
+             The sender has been told. Ask them to send you a new link.</p>
+        </div>
+      </section>
+    }
+
     <!-- ── NOT FOUND ── -->
     @if (viewState() === 'NOT_FOUND') {
       <section class="screen end">
@@ -247,6 +273,7 @@ type ViewState =
     .gate__title { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; text-align: center; }
     .gate__text { margin: 4px 0 18px; color: var(--color-text-secondary); font-size: 0.95rem; text-align: center; }
     .gate .form-error-banner { margin-bottom: 16px; }
+    .tries-left { display: block; margin-top: 4px; }
     .gate__form .form-group { margin-bottom: 18px; }
 
     /* Password input with the eye button inside it */
@@ -408,6 +435,9 @@ export class PublicShareComponent implements OnInit {
   filename = signal<string>('Document');
   viewState = signal<ViewState>('PASSWORD_ENTRY');
   isLoading = signal(false);
+  // Wrong passwords left before the link locks (from the server's 401), or
+  // null when the server did not say (older server, or lockout not set up)
+  attemptsLeft = signal<number | null>(null);
   pdfPages = signal<number[]>([]);
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
@@ -505,7 +535,22 @@ export class PublicShareComponent implements OnInit {
       );
 
       if (response.status === 401) {
+        this.attemptsLeft.set(await readAttemptsLeft(response));
         this.viewState.set('WRONG_PASSWORD');
+        this.isLoading.set(false);
+        return;
+      }
+      // Locked after too many wrong passwords: final, no form any more
+      if (response.status === 423) {
+        this.enteredPassword = '';
+        this.viewState.set('LOCKED');
+        this.isLoading.set(false);
+        return;
+      }
+      // Rate limit (too many tries in 15 minutes): keep the form, say why.
+      // Before this, a 429 showed "Link not valid", which was wrong.
+      if (response.status === 429) {
+        this.viewState.set('TOO_MANY_TRIES');
         this.isLoading.set(false);
         return;
       }
@@ -575,8 +620,7 @@ export class PublicShareComponent implements OnInit {
       const loadingTask = pdfjsLib.getDocument({
         data: this.pdfArrayBuffer,
         password: this.openedWith,
-        isEvalSupported: false,
-        enableXfa: false,
+        ...SAFE_PDF_OPTIONS,
       });
       this.loadingTask = loadingTask;
       // pdf.js now holds the bytes; drop our own copy

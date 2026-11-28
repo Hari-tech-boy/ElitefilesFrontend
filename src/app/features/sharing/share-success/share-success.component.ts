@@ -42,6 +42,11 @@ export class ShareSuccessComponent implements OnInit {
   // or 'GONE' when it had already ended before this page loaded (404).
   ended = signal<ShareEndReason | 'GONE' | null>(null);
 
+  // Link locked after too many wrong passwords: the live SHARE_LOCKED event
+  // sets lockedLive at once; after a reload GET /status says isLocked.
+  private lockedLive = signal(false);
+  locked = computed(() => !this.ended() && (this.lockedLive() || !!this.status()?.isLocked));
+
   // ── Owner countdown, worked out in the browser ─────────────────────────────
   // The server only sends per-second ticks to the print shop's page AFTER the
   // file is opened, so the owner page counts down on its own from the expiry
@@ -70,7 +75,8 @@ export class ShareSuccessComponent implements OnInit {
   });
 
   // Hero shield: closed lock while the share lives, cracked/dimmed once ended
-  shieldState = computed<ShieldState>(() => (this.ended() ? 'ended' : 'locked'));
+  // (a link locked after wrong passwords also shows the dimmed shield: it is a warning, not success)
+  shieldState = computed<ShieldState>(() => (this.ended() || this.locked() ? 'ended' : 'locked'));
 
   // Views so far (0 until the print shop opens it)
   viewCount = computed(() => this.status()?.viewCount ?? 0);
@@ -165,6 +171,11 @@ export class ShareSuccessComponent implements OnInit {
     const offEnded = this.socketService.onShareEnded(e => {
       if (e.token === tk) this.ended.set(e.reason);
     });
+    const offLocked = this.socketService.onShareLocked(e => {
+      if (e.token !== tk) return;
+      this.lockedLive.set(true);
+      showToast('This link was locked after too many wrong passwords', 'error');
+    });
     // Back online after a drop: events sent meanwhile are lost, so re-check
     const offReconnect = this.socketService.onOwnerReconnect(() => this.loadStatus(tk));
 
@@ -176,6 +187,7 @@ export class ShareSuccessComponent implements OnInit {
       if (finalCheck) clearTimeout(finalCheck);
       offOpened();
       offEnded();
+      offLocked();
       offReconnect();
     });
   }

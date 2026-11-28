@@ -99,11 +99,22 @@ export class DashboardComponent implements OnInit {
     };
     const offOpened = this.socketService.onFileOpened(refresh);
     const offEnded = this.socketService.onShareEnded(refresh);
+    // Someone typed too many wrong passwords on one of Priya's links: tell her
+    // which file, so she can delete that link and send a new one.
+    const offLocked = this.socketService.onShareLocked(e => {
+      const name = this.shares().find(s => s.token === e.token)?.originalFilename;
+      showToast(
+        `${name ? `"${name}"` : 'A link'} was locked after too many wrong passwords. Delete it and share a new link.`,
+        'error'
+      );
+      refresh();
+    });
 
     this.destroyRef.onDestroy(() => {
       clearInterval(tick);
       offOpened();
       offEnded();
+      offLocked();
       this.socketService.disconnectOwner();
     });
   }

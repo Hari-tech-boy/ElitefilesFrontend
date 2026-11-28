@@ -32,6 +32,9 @@ export interface ShareStatus {
   createdAt: string;
   remainingSeconds: number;
   isExpired: boolean;
+  // Locked after too many wrong passwords (missing on an older server)
+  isLocked?: boolean;
+  failedAttempts?: number;
 }
 
 export interface DailyUsage {

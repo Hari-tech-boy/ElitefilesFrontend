@@ -3,7 +3,8 @@
 // ============================================================================
 // Two connections:
 //   /viewer  — print shop page (no login): countdown ticks + "file deleted"
-//   /shares  — owner pages (login required): opened / deleted / revoked events
+//   /shares  — owner pages (login required): opened / deleted / revoked /
+//              locked events
 // ============================================================================
 import { Injectable, Injector, inject, signal } from '@angular/core';
 import type { Socket } from 'socket.io-client';
@@ -14,6 +15,8 @@ export type ShareEndReason = 'EXPIRED' | 'REVOKED';
 
 export interface FileOpenedEvent { token: string; viewCount: number; openedAt: string; }
 export interface ShareEndedEvent { token: string; reason: ShareEndReason; }
+// A link was locked after too many wrong passwords (someone kept guessing)
+export interface ShareLockedEvent { token: string; failedAttempts: number; lockedAt: string | null; }
 
 /**
  * What: reads the userId out of the access token (the middle part of a JWT is
@@ -34,8 +37,8 @@ function userIdFromToken(token: string | null): number | null {
   }
 }
 
-type OwnerEvent = 'FILE_OPENED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'RECONNECTED';
-const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED'];
+type OwnerEvent = 'FILE_OPENED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'SHARE_LOCKED' | 'RECONNECTED';
+const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'SHARE_LOCKED'];
 const MAX_AUTH_RETRIES = 3;
 
 /**
@@ -76,7 +79,7 @@ export class SocketService {
   // before the socket exists.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private ownerHandlers = new Map<OwnerEvent, Set<(data: any) => void>>(
-    (['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'RECONNECTED'] as OwnerEvent[]).map(e => [e, new Set()])
+    (['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'SHARE_LOCKED', 'RECONNECTED'] as OwnerEvent[]).map(e => [e, new Set()])
   );
 
   /**
@@ -204,6 +207,15 @@ export class SocketService {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onFileDeleted(callback: (data: any) => void) {
     return this.addOwnerHandler('FILE_DELETED', callback);
+  }
+
+  /**
+   * What: runs when one of the owner's links was just locked after too many
+   * wrong passwords. Sent once per lock. The share stays alive (it still
+   * expires on time); the owner can revoke it and share a fresh link.
+   */
+  onShareLocked(callback: (data: ShareLockedEvent) => void) {
+    return this.addOwnerHandler('SHARE_LOCKED', callback);
   }
 
   /** Runs after the owner socket reconnects (not on the first connect). */

@@ -276,3 +276,7 @@
 
   @media (min-width: 768px) { grid-template-columns: 1fr 1fr; }
 }
+
+/* Locked-link warning (above the password card) */
+.lock-alert { line-height: 1.5; }
+.lock-alert strong { display: block; margin-bottom: 2px; }
