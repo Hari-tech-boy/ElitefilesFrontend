@@ -246,3 +246,51 @@
 }
 
 @keyframes cta-in { from { opacity: 0; transform: translate(-50%, 24px); } }
+
+// ── Purpose stamp card (full width under the two setting cards) ──
+.opt--wide { @media (min-width: 768px) { grid-column: 1 / -1; } }
+.opt__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.opt__tag { font-size: 0.72rem; font-weight: 700; color: var(--color-success-bright); }
+.opt__icon--stamp { color: var(--color-danger-soft); background: rgb(var(--danger-rgb) / 0.14); }
+.opt__note--top { margin-top: 0; }
+.stamp__chips { margin-top: 14px; }
+.stamp__custom { margin: 14px 0 0; }
+.stamp__label { color: var(--color-text-primary); font-weight: 700; }
+
+// On/off switch (44 px touch target; the real checkbox stays for screen readers and keyboards)
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 44px;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+
+  &__track {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    border-radius: var(--radius-pill);
+    background: rgb(var(--fg-rgb) / 0.16);
+    border: 1px solid var(--color-border-strong);
+    transition: background var(--transition-base);
+  }
+  &__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-text-primary);
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--dur-base) var(--ease-spring);
+  }
+  input:checked + .switch__track { background: var(--grad-accent); border-color: transparent; }
+  input:checked + .switch__track .switch__thumb { transform: translateX(20px); background: var(--color-on-accent); }
+  input:focus-visible + .switch__track { outline: 2px solid var(--color-accent-bright); outline-offset: 3px; }
+}

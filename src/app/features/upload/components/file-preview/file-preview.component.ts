@@ -6,6 +6,9 @@
 //   - image: paper orientation, 10 mm margin, printed size in cm, sharpness
 //     (dpi), and a warning when the photo is too small to fill the page
 //   - PDF: the first page and the page count
+//   - the purpose stamp ("Only for SIM card · 28 Nov 2026"), drawn live as
+//     the user types, with the same size, angle and rows as the server's
+//     stamp (backend/src/modules/pdf/stamp/purpose-stamp.ts)
 // It also catches problems early, so she does not wait for an upload that
 // will fail anyway: a PDF that already has its own password, more than 50
 // pages, a damaged file, an image too large to process.
@@ -24,6 +27,27 @@ import {
 } from '@angular/core';
 import { previewLayout, PrintPreviewLayout } from '../../../../shared/utils/print-layout';
 import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../../../shared/utils/pdfjs-loader';
+import { stampGeometry } from '../../../../shared/utils/purpose-stamp';
+
+/**
+ * What: width of `text` in Helvetica Bold at 1 pt (the stamp's PDF font),
+ * measured with a canvas (Arial Bold has the same widths). Cached per text.
+ */
+const widthCache = new Map<string, number>();
+function textWidthAt1pt(text: string): number {
+  let w = widthCache.get(text);
+  if (w === undefined) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = 'bold 100px Helvetica, Arial, sans-serif';
+      w = ctx.measureText(text).width / 100;
+    } else {
+      w = text.length * 0.6; // rough fallback
+    }
+    widthCache.set(text, w);
+  }
+  return w;
+}
 
 /** Same limits as the server (backend/src/modules/pdf/pdf-limits.ts). */
 const MAX_PDF_PAGES = 50;
@@ -57,6 +81,14 @@ type PreviewState = 'loading' | 'ready' | 'error';
             }
           }
           <canvas #pdfCanvas class="sheet__pdf" [hidden]="isImage() || state() !== 'ready'" aria-hidden="true"></canvas>
+          <!-- Purpose stamp preview (the server draws the same into the PDF) -->
+          @if (stamp(); as label) {
+            @if (state() === 'ready') {
+              @for (top of stampRows(); track top) {
+                <span class="stamp" aria-hidden="true" [style.top.%]="top" [style.font-size]="stampFont()">{{ label }}</span>
+              }
+            }
+          }
           @if (state() === 'error') {
             <span class="sheet__bad" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z" /><path d="M12 10v5M12 18v.01" /></svg>
@@ -103,6 +135,9 @@ type PreviewState = 'loading' | 'ready' | 'error';
         @if (problemText(); as p) {
           <p class="note note--bad" role="alert">{{ p }}</p>
         }
+        @if (stampTooBig()) {
+          <p class="note note--warn">This page is too small for that purpose text. Shorten the purpose or turn the stamp off.</p>
+        }
         @if (softNote(); as n) {
           <p class="note note--warn">{{ n }}</p>
         }
@@ -124,6 +159,7 @@ type PreviewState = 'loading' | 'ready' | 'error';
     .stage { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .sheet {
       position: relative;
+      container-type: inline-size; /* stamp font is sized in cqw (page width) */
       width: min(100%, 230px);
       aspect-ratio: 210 / 297;
       background: var(--color-paper);
@@ -155,6 +191,23 @@ type PreviewState = 'loading' | 'ready' | 'error';
     }
     .sheet__bad svg { width: 40px; height: 40px; }
     .stage__pages { font-size: 0.75rem; color: var(--color-text-muted); }
+
+    /* Purpose stamp: same look as the PDF stamp (red ink, 26% text, 22% border,
+       30 degrees, Helvetica Bold), so the preview matches the print */
+    .stamp {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-30deg);
+      white-space: nowrap;
+      font-family: Helvetica, Arial, sans-serif;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0.45em 0.6em;
+      color: rgb(var(--stamp-ink-rgb) / 0.26);
+      border: max(1px, 0.07em) solid rgb(var(--stamp-ink-rgb) / 0.22);
+      pointer-events: none;
+      user-select: none;
+    }
 
     /* ── Info ── */
     .info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -202,6 +255,8 @@ export class FilePreviewComponent {
   problem = output<string | null>();
   /** "Remove this file" pressed. */
   removed = output<void>();
+  /** Purpose stamp text to preview ("Only for SIM card · 28 Nov 2026"), or null. */
+  stamp = input<string | null>(null);
 
   private pdfCanvas = viewChild<ElementRef<HTMLCanvasElement>>('pdfCanvas');
 
@@ -214,6 +269,39 @@ export class FilePreviewComponent {
   pageCount = signal(0);
   // Shape of the sheet: A4 for images; the PDF's own first-page shape for PDFs
   private pdfRatio = signal<string | null>(null);
+  // Size of the PDF's first page in points (for the stamp size), as seen
+  private pdfSize = signal<{ w: number; h: number } | null>(null);
+
+  /** Page size in points as the reader sees it (A4 for images). */
+  private pageSize = computed(() => {
+    if (!this.isImage()) return this.pdfSize() ?? { w: 595.28, h: 841.89 };
+    return this.layout()?.landscape ? { w: 841.89, h: 595.28 } : { w: 595.28, h: 841.89 };
+  });
+
+  /** The server's stamp layout for this page (stampGeometry), or null when
+   *  the stamp does not fit (the server would refuse: shown as a note). */
+  private stampGeo = computed(() => {
+    const label = this.stamp();
+    if (!label) return null;
+    const { w, h } = this.pageSize();
+    return stampGeometry(w, h, textWidthAt1pt(label));
+  });
+
+  /** Row centres in % from the top of the sheet. */
+  stampRows = computed(() => {
+    const geo = this.stampGeo();
+    const { h } = this.pageSize();
+    return geo ? geo.rowOffsets.map(off => 50 - (off / h) * 100) : [];
+  });
+
+  /** Font size in cqw (% of the sheet width). */
+  stampFont = computed(() => {
+    const geo = this.stampGeo();
+    return geo ? `${(geo.fontSize / this.pageSize().w) * 100}cqw` : '0';
+  });
+
+  /** true when a stamp is wanted but does not fit this page. */
+  stampTooBig = computed(() => !!this.stamp() && this.state() === 'ready' && !this.stampGeo());
 
   isImage = computed(() => IMAGE_TYPES.includes(this.file().type));
   sheetRatio = computed(() => {
@@ -268,6 +356,7 @@ export class FilePreviewComponent {
     this.layout.set(null);
     this.pageCount.set(0);
     this.pdfRatio.set(null);
+    this.pdfSize.set(null);
     this.problem.emit(null);
   }
 
@@ -353,6 +442,7 @@ export class FilePreviewComponent {
       if (run !== this.run) { doc.destroy(); return null; }
       const base = page.getViewport({ scale: 1 });
       this.pdfRatio.set(`${base.width} / ${base.height}`);
+      this.pdfSize.set({ w: base.width, h: base.height }); // points, rotation applied
       const canvas = this.pdfCanvas()?.nativeElement;
       if (canvas) {
         const scale = (260 * Math.min(window.devicePixelRatio || 1, 2)) / base.width;

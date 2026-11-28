@@ -4,7 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { UploadService } from '../../core/services/upload.service';
 import { ShareService } from '../../core/services/share.service';
 import { authUser } from '../../state/auth/auth.state';
-import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText } from '../../state/upload/upload.state';
+import { PURPOSE_MAX, PURPOSE_PRESETS, cleanPurpose, purposeProblem, stampLabel } from '../../shared/utils/purpose-stamp';
 import { dailyUsage } from '../../state/share/share.state';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DragDropZoneComponent } from '../../shared/components/drag-drop-zone/drag-drop-zone.component';
@@ -115,6 +116,28 @@ export class UploadComponent implements OnInit {
   // "Deleted from our server after 10 min" line under the expiry chips
   expiryText = computed(() => formatDurationText(this.expiry() * 60));
 
+  // ── Purpose stamp ("Only for SIM card · 28 Nov 2026" on every page) ──
+  // Free for every plan: it protects the user's ID copy from being reused.
+  purposeOn = purposeOn;
+  purposeText = purposeText;
+  readonly purposePresets = PURPOSE_PRESETS;
+  readonly purposeMax = PURPOSE_MAX;
+  purposeClean = computed(() => cleanPurpose(this.purposeText()));
+  purposeError = computed(() => (this.purposeOn() ? purposeProblem(this.purposeText()) : ''));
+  // The exact stamp text for the live preview, or null (off / empty / invalid)
+  stampPreview = computed(() =>
+    this.purposeOn() && this.purposeClean() && !this.purposeError() ? stampLabel(this.purposeClean()) : null);
+
+  /** Chip label without the repeated "Only for ", e.g. "SIM card". */
+  presetLabel(p: string): string {
+    return p.replace(/^Only for /, '');
+  }
+
+  /** The on/off switch of the purpose stamp. */
+  onPurposeToggle(e: Event): void {
+    purposeOn.set((e.target as HTMLInputElement).checked);
+  }
+
   // A problem the print preview found that would make the upload fail anyway
   // (PDF with its own password, over 50 pages, damaged file). "Protect &
   // Share" stays disabled while it is set. Filled by <app-file-preview>.
@@ -212,12 +235,18 @@ export class UploadComponent implements OnInit {
 
     if (this.passwordError()) { showToast(this.passwordError(), 'error'); return; }
     if (this.previewProblem()) { showToast(this.previewProblem()!, 'error'); return; }
+    if (this.purposeOn() && !this.purposeClean()) {
+      showToast('Pick or type a purpose, or turn the stamp off', 'error');
+      return;
+    }
+    if (this.purposeError()) { showToast(`Purpose stamp: ${this.purposeError()}`, 'error'); return; }
 
     // FREE users never send a password; the server generates one
     const password = this.isPro() ? this.password().trim() : '';
+    const purpose = this.purposeOn() ? this.purposeClean() : '';
     this.uploadService.uploadFile(f, password, this.expiry(), () => {
       this.shareService.getDailyUsage().catch(() => {});
-    });
+    }, purpose);
   }
 
   goToDashboard(): void {

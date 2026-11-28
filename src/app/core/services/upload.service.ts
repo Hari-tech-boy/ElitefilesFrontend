@@ -22,8 +22,9 @@ export class UploadService {
    * On error it keeps the server's message (e.g. "Custom passwords are a Pro
    * feature…") so the page can show the real reason instead of "try again".
    * `onUsageChanged` lets the page reload the "x of 3 used today" bar.
+   * `purpose` (optional) is the stamp text; the server checks it again.
    */
-  uploadFile(file: File, password: string, expiry: number, onUsageChanged?: () => void): void {
+  uploadFile(file: File, password: string, expiry: number, onUsageChanged?: () => void, purpose = ''): void {
     uploadStage.set('UPLOADING');
     uploadProgress.set(0);
     uploadError.set('');
@@ -33,6 +34,9 @@ export class UploadService {
     formData.append('expiryMinutes', String(expiry));
     if (password) {
       formData.append('password', password);
+    }
+    if (purpose) {
+      formData.append('purpose', purpose);
     }
 
     this.http.post<{ success: boolean; data: ShareResult }>(

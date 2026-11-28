@@ -12,6 +12,10 @@ export const selectedFile = signal<File | null>(null);
 // What a PRO user types in the "custom password" box (empty = auto-generate)
 export const uploadPassword = signal<string>('');
 export const expiryMinutes = signal<number>(10);
+// Purpose stamp ("Only for SIM card · 28 Nov 2026" across every page):
+// on/off switch and the text. Empty text = no stamp.
+export const purposeOn = signal<boolean>(false);
+export const purposeText = signal<string>('');
 // Message from the server when an upload is rejected, e.g.
 // "Invalid expiry for the FREE plan. Allowed minutes: 5, 10"
 export const uploadError = signal<string>('');
@@ -29,6 +33,8 @@ export function resetUploadState(): void {
   selectedFile.set(null);
   uploadPassword.set('');
   expiryMinutes.set(10);
+  purposeOn.set(false);
+  purposeText.set('');
 }
 
 // ── Hand-off from upload to share-success (holds the real password) ────────

@@ -54,6 +54,7 @@
       <!-- Print preview: the A4 page the shop will print, made on this device -->
       <app-file-preview
         [file]="file()!"
+        [stamp]="stampPreview()"
         (problem)="previewProblem.set($event)"
         (removed)="removeFile()" />
     }
@@ -136,6 +137,61 @@
           }
         </div>
         <p class="opt__note" aria-live="polite">The file is deleted from our server {{ expiryText() }} after you share it.</p>
+      </section>
+
+      <!-- Purpose stamp: "Only for SIM card · 28 Nov 2026" across every page -->
+      <section class="card opt opt--wide rise" style="--i: 6" aria-labelledby="stamp-title">
+        <div class="opt__head">
+          <span class="opt__icon opt__icon--stamp" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6h3a2 2 0 0 1 2 2v3H5v-3a2 2 0 0 1 2-2h3z" /><path d="M5 19h14" /></svg>
+          </span>
+          <div class="opt__titles">
+            <h2 id="stamp-title" class="opt__title">Purpose stamp</h2>
+            <span class="opt__tag">Recommended for ID copies</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" role="switch"
+                   [checked]="purposeOn()"
+                   (change)="onPurposeToggle($event)"
+                   aria-labelledby="stamp-title"
+                   aria-describedby="stamp-help" />
+            <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+          </label>
+        </div>
+        <p id="stamp-help" class="opt__note opt__note--top">
+          Writes what this copy is for, and today's date, across every page and on the printout.
+          A paper copy stamped "Only for SIM card" is much harder to reuse for anything else.
+        </p>
+
+        @if (purposeOn()) {
+          <div class="chips stamp__chips" role="group" aria-label="Common purposes">
+            @for (p of purposePresets; track p) {
+              <button type="button" class="chip"
+                      [class.chip--on]="purposeClean() === p"
+                      [attr.aria-pressed]="purposeClean() === p"
+                      (click)="purposeText.set(p)">{{ presetLabel(p) }}</button>
+            }
+          </div>
+          <div class="form-group stamp__custom">
+            <label class="form-label" for="purpose-input">Or write your own</label>
+            <input id="purpose-input"
+                   class="form-input"
+                   [class.form-input--error]="!!purposeError()"
+                   [attr.maxlength]="purposeMax"
+                   autocomplete="off"
+                   placeholder="Only for SIM card at the Jio store"
+                   [attr.aria-invalid]="!!purposeError()"
+                   aria-describedby="purpose-help"
+                   [ngModel]="purposeText()" (ngModelChange)="purposeText.set($event)" />
+            @if (purposeError()) {
+              <p id="purpose-help" class="form-error" role="alert">{{ purposeError() }}</p>
+            } @else if (stampPreview(); as label) {
+              <p id="purpose-help" class="opt__note">Every page will say: <strong class="stamp__label">{{ label }}</strong></p>
+            } @else {
+              <p id="purpose-help" class="opt__note">Pick one above or write your own (English letters and numbers).</p>
+            }
+          </div>
+        }
       </section>
     </div>
 
