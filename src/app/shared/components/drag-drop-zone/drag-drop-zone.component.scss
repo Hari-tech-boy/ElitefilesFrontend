@@ -103,3 +103,31 @@
     animation: shake 0.45s var(--ease-out);
   }
 }
+
+// ── "Take photo" (phones and tablets only): opens the camera straight away ──
+.camera {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-accent);
+  background: rgb(var(--accent-rgb) / 0.1);
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+
+  // The real <input> covers the whole button, so a tap anywhere opens the camera
+  input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  svg { flex: none; fill: none; stroke: var(--color-accent-bright); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  &:active { transform: scale(0.98); }
+  &:focus-within { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+
+  &--busy { opacity: 0.7; cursor: progress; input { cursor: progress; } }
+}

@@ -13,6 +13,9 @@
 //   - a photo whose shape is far from a card (not cropped to the edges) →
 //     tip: crop it with the phone's scanner so the card prints at real size
 //   - a purpose too long for a card → warning (the server would refuse)
+// Take photo: on phones and tablets each empty slot has "Take photo"
+//   (opens the back camera at once) and "Choose" (gallery / files). A photo
+//   over 10 MB is made smaller on the phone (shared/utils/camera-photo.ts).
 // Privacy: everything happens in this browser; photos are only shown from
 //   local object URLs. Nothing is uploaded until "Protect & Share".
 // How it connects: upload.component.html shows it in ID-card mode. It reads
@@ -24,9 +27,10 @@ import { Component, DestroyRef, computed, effect, inject, input, output, signal 
 import { selectedFile, backFile, frontTurn, backTurn, QuarterTurn } from '../../../../state/upload/upload.state';
 import { cardBoxes, CARD_W, CARD_H, SHEET_W } from '../../../../shared/utils/id-card-layout';
 import { stampGeometry, textWidthAt1pt } from '../../../../shared/utils/purpose-stamp';
+import { fitPhotoToLimit, isHeic, isPhoneOrTablet, UPLOAD_MAX_BYTES } from '../../../../shared/utils/camera-photo';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = UPLOAD_MAX_BYTES;
 const MAX_PIXELS = 100_000_000;
 const CARD_RATIO = CARD_W / CARD_H;          // ≈ 1.586
 const MIN_DPI = 150;
@@ -66,6 +70,25 @@ interface SideView {
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               </div>
+            } @else if (busy[side]()) {
+              <p class="slot__busy" role="status">Getting the photo ready…</p>
+            } @else if (canTakePhoto) {
+              <!-- Phone / tablet: camera first, gallery second -->
+              <div class="slot__duo">
+                <label class="slot__btn slot__btn--camera">
+                  <input type="file" accept="image/*" capture="environment"
+                         (change)="pick(side, $event)"
+                         [attr.aria-label]="'Take a photo of the ' + side + ' of the card'" />
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3.5" /></svg>
+                  <span>Take photo</span>
+                </label>
+                <label class="slot__btn">
+                  <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                         (change)="pick(side, $event)"
+                         [attr.aria-label]="'Choose a photo of the ' + side + ' of the card'" />
+                  <span>Choose</span>
+                </label>
+              </div>
             } @else {
               <label class="slot__pick">
                 <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
@@ -76,6 +99,11 @@ interface SideView {
               </label>
             }
           </div>
+        }
+        @if (canTakePhoto && (!fileOf('front') || !fileOf('back'))) {
+          <p class="photo-tip">
+            Photo tip: lay the card on a dark table, hold the phone straight above it, fill the frame and avoid light reflections.
+          </p>
         }
       </div>
 
@@ -160,6 +188,30 @@ interface SideView {
     .slot__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
     .slot__name { flex: 1; min-width: 0; font-size: 0.75rem; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .slot__file .icon-btn { flex: none; width: 40px; height: 40px; }
+    /* Phone / tablet: "Take photo" + "Choose" stacked in the slot */
+    .slot__duo { display: grid; gap: 6px; min-height: 88px; }
+    .slot__btn {
+      position: relative;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 41px; padding: 0 8px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      background: rgb(var(--fg-rgb) / 0.03);
+      color: var(--color-text-secondary);
+      font-size: 0.82rem; font-weight: 700;
+      cursor: pointer;
+    }
+    .slot__btn--camera { border-color: var(--color-border-accent); background: rgb(var(--accent-rgb) / 0.12); color: var(--color-text-primary); }
+    .slot__btn--camera svg { color: var(--color-accent-bright); flex: none; }
+    .slot__btn:active { transform: scale(0.98); }
+    .slot__btn:focus-within { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+    .slot__btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .slot__busy {
+      display: grid; place-items: center; min-height: 88px; padding: 10px;
+      border: 1px solid var(--color-border); border-radius: var(--radius-md);
+      font-size: 0.8rem; color: var(--color-text-secondary); text-align: center;
+    }
+    .photo-tip { grid-column: 1 / -1; font-size: 0.78rem; line-height: 1.45; color: var(--color-text-muted); }
 
     /* ── Sheet ── */
     .stage { display: flex; justify-content: center; }
@@ -231,6 +283,12 @@ export class IdCardSheetComponent {
 
   private views = { front: signal<SideView | null>(null), back: signal<SideView | null>(null) };
   private errors = { front: signal<string | null>(null), back: signal<string | null>(null) };
+  /** True while a big photo for that side is being made smaller on the device. */
+  readonly busy = { front: signal(false), back: signal(false) };
+  /** "Take photo" buttons only where they open the camera (phones, tablets). */
+  readonly canTakePhoto = isPhoneOrTablet();
+  // Set when the sheet leaves the page (switch to Document while a photo is shrinking)
+  private gone = false;
 
   // A purpose too long for a card blocks the upload (the server refuses it)
   private stampProblem = computed(() =>
@@ -264,7 +322,7 @@ export class IdCardSheetComponent {
     }
     // Tell the upload page about blocking problems
     effect(() => this.problem.emit(this.problemText()));
-    inject(DestroyRef).onDestroy(() => this.problem.emit(null));
+    inject(DestroyRef).onDestroy(() => { this.gone = true; this.problem.emit(null); });
   }
 
   fileOf(side: Side): File | null {
@@ -277,18 +335,29 @@ export class IdCardSheetComponent {
     return this.views[side]();
   }
 
-  /** A photo was chosen in a slot (type and size checked here first). */
-  pick(side: Side, e: Event): void {
+  /** A photo was chosen or taken in a slot (type and size checked here first). */
+  async pick(side: Side, e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
+    const picked = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) {
-      this.errors[side].set(`${side === 'front' ? 'Front' : 'Back'} photo: use a JPG, PNG or WEBP photo (not a PDF).`);
+    if (!picked || this.busy[side]()) return;
+    const name = side === 'front' ? 'Front' : 'Back';
+    if (!IMAGE_TYPES.includes(picked.type)) {
+      this.errors[side].set(isHeic(picked)
+        ? `${name} photo: HEIC photos are not supported yet. On iPhone choose Settings › Camera › Formats › "Most Compatible", or send a JPG.`
+        : `${name} photo: use a JPG, PNG or WEBP photo (not a PDF).`);
       return;
     }
-    if (file.size > MAX_BYTES) {
-      this.errors[side].set(`${side === 'front' ? 'Front' : 'Back'} photo: larger than 10 MB. Use a smaller photo.`);
+    // A big camera photo (50 / 108 MP mode) is made smaller here instead of refused
+    this.errors[side].set(null);
+    let file: File | null = picked;
+    if (picked.size > MAX_BYTES) {
+      this.busy[side].set(true);
+      try { file = await fitPhotoToLimit(picked); } finally { this.busy[side].set(false); }
+      if (this.gone) return; // the late photo must not land in Document mode
+    }
+    if (!file || file.size > MAX_BYTES) {
+      this.errors[side].set(`${name} photo: larger than 10 MB and could not be made smaller. Use a smaller photo.`);
       return;
     }
     if (side === 'front') { selectedFile.set(file); frontTurn.set(0); }

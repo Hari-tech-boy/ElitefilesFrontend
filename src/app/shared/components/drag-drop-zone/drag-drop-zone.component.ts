@@ -8,12 +8,17 @@
 //       picker too. A quick check here (type + 10 MB) saves people from
 //       waiting for a big upload that the server would reject anyway. The
 //       server still does the real check.
+// Take photo: on phones and tablets a second button below the zone opens
+//       the camera straight away (photo of a printed page, marksheet...).
+//       A photo over 10 MB (50/108 MP camera modes) is made smaller on the
+//       phone instead of being refused (shared/utils/camera-photo.ts).
 // ============================================================================
-import { Component, ElementRef, ViewChild, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, inject, output, signal } from '@angular/core';
 import { Shield3dComponent } from '../shield-3d/shield-3d.component';
+import { fitPhotoToLimit, isHeic, isPhoneOrTablet, UPLOAD_MAX_BYTES } from '../../utils/camera-photo';
 
 // Same limits as the backend multer config (10 MB, PDF/JPG/PNG/WEBP)
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = UPLOAD_MAX_BYTES;
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
 
@@ -52,6 +57,18 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
       </div>
     </div>
 
+    @if (canTakePhoto) {
+      <label class="camera" [class.camera--busy]="preparing()">
+        <input type="file" accept="image/*" capture="environment"
+               (change)="onFileSelected($event)" [disabled]="preparing()"
+               aria-label="Take a photo of the document with the camera" />
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3.5" /></svg>
+        <span>{{ preparing() ? 'Getting the photo ready…' : 'Take photo' }}</span>
+      </label>
+    } @else if (preparing()) {
+      <p class="camera camera--busy" role="status">Getting the photo ready…</p>
+    }
+
     @if (rejectReason()) {
       <p id="dropzone-error" class="dropzone__error" role="alert">{{ rejectReason() }}</p>
     }
@@ -72,11 +89,19 @@ export class DragDropZoneComponent {
   isDragging = signal(false);
   // Friendly message when a dropped/picked file is the wrong type or too big
   rejectReason = signal('');
+  // "Take photo" is shown only where it opens the camera (phones, tablets)
+  readonly canTakePhoto = isPhoneOrTablet();
+  // True while a big photo is being made smaller on the device
+  preparing = signal(false);
+  // Set when the zone leaves the page (e.g. switch to ID card while a photo is shrinking)
+  private gone = false;
+  constructor() { inject(DestroyRef).onDestroy(() => { this.gone = true; }); }
 
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
 
   /** Opens the system file picker (tap / click / keyboard). */
   openFilePicker(): void {
+    if (this.preparing()) return;
     this.fileInput?.nativeElement?.click();
   }
 
@@ -107,7 +132,7 @@ export class DragDropZoneComponent {
     if (file) this.accept(file);
   }
 
-  /** A file was chosen in the picker. Clearing the input lets the same file be picked again. */
+  /** A file was chosen in the picker or taken with the camera. Clearing the input lets the same file be picked again. */
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -120,11 +145,26 @@ export class DragDropZoneComponent {
    * Why: tells Priya straight away that a 25 MB video will not work,
    *      instead of after a long upload. The server checks again.
    */
-  private accept(file: File): void {
-    const typeOk = ALLOWED_TYPES.includes(file.type) || ALLOWED_EXT.test(file.name);
+  private async accept(picked: File): Promise<void> {
+    if (this.preparing()) return;
+    const typeOk = ALLOWED_TYPES.includes(picked.type) || ALLOWED_EXT.test(picked.name);
     if (!typeOk) {
-      this.rejectReason.set('That file type is not supported. Please choose a PDF, JPG, PNG or WEBP.');
+      this.rejectReason.set(isHeic(picked)
+        ? 'HEIC photos are not supported yet. On iPhone choose Settings › Camera › Formats › "Most Compatible", or send a JPG.'
+        : 'That file type is not supported. Please choose a PDF, JPG, PNG or WEBP.');
       return;
+    }
+    // A big photo is made smaller on this device instead of being refused
+    let file: File | null = picked;
+    if (picked.size > MAX_BYTES) {
+      this.preparing.set(true);
+      this.rejectReason.set('');
+      try { file = await fitPhotoToLimit(picked); } finally { this.preparing.set(false); }
+      if (this.gone) return;
+      if (!file) {
+        this.rejectReason.set('That photo could not be made small enough. Please use a smaller photo.');
+        return;
+      }
     }
     if (file.size > MAX_BYTES) {
       this.rejectReason.set(`That file is ${(file.size / 1048576).toFixed(1)} MB. The limit is 10 MB.`);
