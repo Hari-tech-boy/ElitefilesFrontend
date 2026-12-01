@@ -26,6 +26,8 @@ export class UploadService {
    * `idCard` (optional): "Aadhaar on one page" — `file` is the card's FRONT
    * photo, `idCard.back` the BACK, plus each side's quarter turn.
    * `printNote` (optional): copies + colour for the print shop.
+   * `morePages` (optional): multi-page scan — `file` is page 1 and these
+   * photos are pages 2..N, in order; the server makes one PDF of them.
    */
   uploadFile(
     file: File,
@@ -34,7 +36,8 @@ export class UploadService {
     onUsageChanged?: () => void,
     purpose = '',
     idCard?: { back: File; frontTurn: number; backTurn: number },
-    printNote?: { copies: number; colour: boolean }
+    printNote?: { copies: number; colour: boolean },
+    morePages: File[] = []
   ): void {
     uploadStage.set('UPLOADING');
     uploadProgress.set(0);
@@ -52,6 +55,10 @@ export class UploadService {
     if (printNote) {
       formData.append('copies', String(printNote.copies));
       formData.append('colour', printNote.colour ? 'colour' : 'bw');
+    }
+    if (morePages.length) {
+      formData.append('layout', 'pages');
+      for (const page of morePages) formData.append('pages', page);
     }
     if (idCard) {
       formData.append('layout', 'id-card');

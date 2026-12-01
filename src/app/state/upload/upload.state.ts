@@ -4,6 +4,7 @@
 
 import { signal } from '@angular/core';
 import { UploadStage, ShareResult } from '../../core/models/share.model';
+import type { ScanChoice } from '../../shared/scan/scan-image';
 
 // ── Upload FORM state (cleared whenever the upload page opens or closes) ────
 export const uploadStage = signal<UploadStage>('IDLE');
@@ -28,6 +29,18 @@ export const backTurn = signal<QuarterTurn>(0);
 // "Invalid expiry for the FREE plan. Allowed minutes: 5, 10"
 export const uploadError = signal<string>('');
 
+// Multi-page scan (Document mode, photos only): every page in order, one A4
+// page per photo in the shared PDF. selectedFile is always page 1, so a
+// single photo works exactly as before. Empty for a PDF and in ID-card mode.
+// `scan` keeps the ORIGINAL photo behind a scanned page, so "Adjust scan"
+// starts again from the camera picture (not from the already-cropped one).
+export interface DocPage {
+  id: number;
+  file: File;
+  scan: { original: File; choice: ScanChoice } | null;
+}
+export const docPages = signal<DocPage[]>([]);
+
 // Print note for the shop: copies (1–10) + colour / black & white
 export const printCopies = signal<number>(1);
 export const printColour = signal<boolean>(false);
@@ -51,6 +64,7 @@ export function resetUploadState(): void {
   backFile.set(null);
   frontTurn.set(0);
   backTurn.set(0);
+  docPages.set([]);
   printCopies.set(1);
   printColour.set(false);
 }

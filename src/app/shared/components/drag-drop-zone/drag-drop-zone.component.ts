@@ -14,10 +14,14 @@
 //       corners, flatten, Enhanced / Black & white), not on `fileSelected`.
 //       A photo over 10 MB (50/108 MP camera modes) is made smaller on the
 //       phone instead of being refused (shared/utils/camera-photo.ts).
+// Several photos: picking or dropping 2+ photos at once sends them out on
+//       `filesSelected` as the pages of ONE PDF (multi-page scan, up to 20).
+//       A PDF must come on its own.
 // ============================================================================
 import { Component, DestroyRef, ElementRef, ViewChild, inject, output, signal } from '@angular/core';
 import { Shield3dComponent } from '../shield-3d/shield-3d.component';
 import { fitPhotoToLimit, isHeic, isPhoneOrTablet, UPLOAD_MAX_BYTES } from '../../utils/camera-photo';
+import { MAX_SCAN_PAGES, PAGE_PHOTO_TYPES, preparePagePhotos } from '../../utils/scan-pages';
 
 // Same limits as the backend multer config (10 MB, PDF/JPG/PNG/WEBP)
 const MAX_BYTES = UPLOAD_MAX_BYTES;
@@ -50,6 +54,7 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
           @if (isDragging()) { Drop it here } @else { Drop your document here }
         </p>
         <p class="dropzone__formats">or tap to choose · PDF, JPG, PNG, WEBP · up to 10&nbsp;MB</p>
+        <p class="dropzone__formats">Several photos become one PDF</p>
         <span class="dropzone__pill" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 16V4M6 10l6-6 6 6M5 20h14" />
@@ -80,6 +85,7 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
       #fileInput
       type="file"
       accept=".pdf,.jpg,.jpeg,.png,.webp"
+      multiple
       (change)="onFileSelected($event)"
       hidden
     />
@@ -88,6 +94,8 @@ const ALLOWED_EXT = /\.(pdf|jpe?g|png|webp)$/i;
 })
 export class DragDropZoneComponent {
   fileSelected = output<File>();
+  /** Two or more photos picked at once: the pages of one PDF, in order. */
+  filesSelected = output<File[]>();
   /** A photo from the camera, to be scanned (flattened + cleaned) first. */
   photoTaken = output<File>();
   isDragging = signal(false);
@@ -132,16 +140,42 @@ export class DragDropZoneComponent {
     event.preventDefault();
     event.stopPropagation();
     this.isDragging.set(false);
-    const file = event.dataTransfer?.files?.[0];
-    if (file) this.accept(file);
+    this.acceptAll(Array.from(event.dataTransfer?.files ?? []));
   }
 
   /** A file was chosen in the picker or taken with the camera. Clearing the input lets the same file be picked again. */
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) this.accept(file);
+    const files = Array.from(input.files ?? []);
     input.value = '';
+    this.acceptAll(files);
+  }
+
+  /**
+   * What: one file → the usual check (accept); several → they must all be
+   * photos, and become the pages of one PDF (at most MAX_SCAN_PAGES).
+   */
+  private async acceptAll(files: File[]): Promise<void> {
+    if (files.length <= 1) {
+      if (files[0]) this.accept(files[0]);
+      return;
+    }
+    if (this.preparing()) return;
+    if (!files.every(f => PAGE_PHOTO_TYPES.includes(f.type))) {
+      this.rejectReason.set('Several files can only be photos (JPG, PNG, WEBP): they become one PDF. Share a PDF on its own.');
+      return;
+    }
+    const usable = files.slice(0, MAX_SCAN_PAGES);
+    this.preparing.set(true);
+    this.rejectReason.set('');
+    let result: { files: File[]; error: string };
+    try { result = await preparePagePhotos(usable); } finally { this.preparing.set(false); }
+    if (this.gone) return;
+    if (!result.files.length) { this.rejectReason.set(result.error); return; }
+    this.rejectReason.set(files.length > MAX_SCAN_PAGES
+      ? `A scan can have up to ${MAX_SCAN_PAGES} pages, so the first ${MAX_SCAN_PAGES} photos were used.`
+      : result.error);
+    this.filesSelected.emit(result.files);
   }
 
   /** A photo from "Take photo": checked for type, then sent to the scan editor. */

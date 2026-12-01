@@ -4,7 +4,9 @@ import { Router, RouterLink } from '@angular/router';
 import { UploadService } from '../../core/services/upload.service';
 import { ShareService } from '../../core/services/share.service';
 import { authUser } from '../../state/auth/auth.state';
-import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout, printCopies, printColour } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout, printCopies, printColour, docPages, DocPage } from '../../state/upload/upload.state';
+import { PageStripComponent } from './components/page-strip/page-strip.component';
+import { MAX_SCAN_PAGES, MAX_SCAN_TOTAL_BYTES } from '../../shared/utils/scan-pages';
 import { MAX_COPIES, printNoteText } from '../../shared/utils/print-note';
 import { IdCardSheetComponent } from './components/id-card-sheet/id-card-sheet.component';
 import { ScanEditorComponent } from '../../shared/scan/scan-editor.component';
@@ -29,7 +31,7 @@ import {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent, IdCardSheetComponent, ScanEditorComponent],
+  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent, IdCardSheetComponent, ScanEditorComponent, PageStripComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -157,8 +159,8 @@ export class UploadComponent implements OnInit {
     backFile.set(null);
     frontTurn.set(0);
     backTurn.set(0);
+    docPages.set([]);
     this.previewProblem.set(null);
-    this.lastScan.set(null);
   }
 
   // ── Print note for the shop: copies + colour ──
@@ -172,34 +174,93 @@ export class UploadComponent implements OnInit {
     printCopies.set(Math.min(MAX_COPIES, Math.max(1, this.copies() + step)));
   }
 
+  // ── Pages (Document mode, photos): one photo, or a multi-page scan ──
+  // docPages holds every page in order; selectedFile is always page 1.
+  pages = docPages;
+  /** Index of the page shown big in the print preview. */
+  currentPage = signal(0);
+  /** The page shown in the preview (null for a PDF). */
+  shownPage = computed<DocPage | null>(() => {
+    const list = this.pages();
+    return list.length ? list[Math.min(this.currentPage(), list.length - 1)] : null;
+  });
+  /** What the print preview shows: the shown page, or the chosen PDF. */
+  previewFile = computed(() => this.shownPage()?.file ?? this.file());
+  /** Blocks "Protect & Share" when the pages are over 50 MB together. */
+  pagesProblem = computed(() => {
+    const total = this.pages().reduce((sum, p) => sum + p.file.size, 0);
+    return total > MAX_SCAN_TOTAL_BYTES
+      ? `These pages are over ${MAX_SCAN_TOTAL_BYTES / 1048576} MB together. Remove a page, or crop large photos first.`
+      : null;
+  });
+  private nextPageId = 1;
+
+  /** Makes a page entry for a photo (scan = the original behind a scan). */
+  private newPage(file: File, scan: DocPage['scan'] = null): DocPage {
+    return { id: this.nextPageId++, file, scan };
+  }
+
+  /** Replaces the page list; page 1 becomes the file to upload. */
+  private setPages(list: DocPage[], show: number): void {
+    docPages.set(list);
+    selectedFile.set(list[0]?.file ?? null);
+    this.currentPage.set(Math.max(0, Math.min(show, list.length - 1)));
+    this.previewProblem.set(null);
+  }
+
+  /** Strip: "Choose" / several photos dropped → new pages at the end. */
+  addPages(files: File[]): void {
+    const room = MAX_SCAN_PAGES - this.pages().length;
+    const extra = files.slice(0, Math.max(0, room)).map(f => this.newPage(f));
+    if (!extra.length) return;
+    const start = this.pages().length;
+    this.setPages([...this.pages(), ...extra], start);
+  }
+
+  /** Strip: move the shown page one place earlier (-1) or later (+1). */
+  movePage(step: number): void {
+    const list = [...this.pages()];
+    const from = this.currentPage();
+    const to = from + step;
+    if (to < 0 || to >= list.length) return;
+    [list[from], list[to]] = [list[to], list[from]];
+    this.setPages(list, to);
+  }
+
   // ── Scanner (Document mode): camera photo / "Crop & enhance" ──
-  /** The photo open in the scan editor, and the earlier choice when reopened. */
-  scanning = signal<{ file: File; initial: ScanChoice | null } | null>(null);
-  /** The ORIGINAL photo behind the current scan, so a re-adjust starts from it. */
-  private lastScan = signal<{ original: File; choice: ScanChoice } | null>(null);
-  isScanned = computed(() => !!this.lastScan());
+  /** The photo open in the scan editor, the earlier choice when reopened,
+   *  and which page it is for (null = a new page at the end). */
+  scanning = signal<{ file: File; initial: ScanChoice | null; pageId: number | null } | null>(null);
+  isScanned = computed(() => !!this.shownPage()?.scan);
 
-  /** "Take photo" → straight into the scan editor. */
+  /** "Take photo" (drop zone or strip) → the scan editor, for a new page. */
   onPhotoTaken(file: File): void {
-    this.lastScan.set(null);
-    this.scanning.set({ file, initial: null });
+    this.scanning.set({ file, initial: null, pageId: null });
   }
 
-  /** "Crop & enhance" / "Adjust scan" on the print preview. */
+  /** "Crop & enhance" / "Adjust scan" on the print preview (shown page). */
   openScan(): void {
-    const last = this.lastScan();
-    const f = this.file();
-    if (last) this.scanning.set({ file: last.original, initial: last.choice });
-    else if (f) this.scanning.set({ file: f, initial: null });
+    const page = this.shownPage();
+    if (!page) return;
+    this.scanning.set({
+      file: page.scan?.original ?? page.file,
+      initial: page.scan?.choice ?? null,
+      pageId: page.id,
+    });
   }
 
-  /** The editor made the scan: it becomes the file to share. */
+  /** The editor made the scan: it replaces that page, or becomes a new one. */
   onScanDone(result: { file: File; choice: ScanChoice }): void {
     const s = this.scanning();
     if (!s) return;
-    selectedFile.set(result.file);
-    this.previewProblem.set(null);
-    this.lastScan.set({ original: s.file, choice: result.choice });
+    const scan = { original: s.file, choice: result.choice };
+    const list = this.pages();
+    const at = s.pageId === null ? -1 : list.findIndex(p => p.id === s.pageId);
+    if (at >= 0) {
+      this.setPages(list.map((p, i) => (i === at ? { ...p, file: result.file, scan } : p)), at);
+    } else if (list.length < MAX_SCAN_PAGES) {
+      this.setPages([...list, this.newPage(result.file, scan)], list.length);
+    }
     this.scanning.set(null);
   }
 
@@ -223,10 +284,12 @@ export class UploadComponent implements OnInit {
 
   // Steps shown while uploading, each marked done / active / pending from stage()
   processSteps = computed((): ProcessStep[] => {
+    const pageCount = this.pages().length;
     const steps = [
       { key: 'upload', label: 'Uploading' },
       ...(this.isIdCard()
         ? [{ key: 'convert', label: 'Placing both sides on one page' }]
+        : pageCount > 1 ? [{ key: 'convert', label: `Putting ${pageCount} pages into one PDF` }]
         : this.isImage() ? [{ key: 'convert', label: 'Converting to PDF' }] : []),
       { key: 'encrypt', label: 'Encrypting with AES-256' },
       { key: 'link', label: 'Creating your secure link' },
@@ -277,15 +340,33 @@ export class UploadComponent implements OnInit {
     this.destroyRef.onDestroy(() => resetUploadState());
   }
 
+  /** One file from the drop zone: a photo becomes page 1, a PDF stays alone. */
   onFileSelected(file: File): void {
-    this.lastScan.set(null);
-    selectedFile.set(file);
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      this.setPages([this.newPage(file)], 0);
+    } else {
+      docPages.set([]);
+      selectedFile.set(file);
+      this.previewProblem.set(null);
+    }
   }
 
+  /** Several photos from the drop zone: the pages of one PDF. */
+  onFilesSelected(files: File[]): void {
+    this.setPages(files.slice(0, MAX_SCAN_PAGES).map(f => this.newPage(f)), 0);
+  }
+
+  /** "Remove" on the preview: removes the shown page (or the PDF). */
   removeFile(): void {
+    const list = this.pages();
+    if (list.length > 1) {
+      const at = Math.min(this.currentPage(), list.length - 1);
+      this.setPages(list.filter((_, i) => i !== at), Math.min(at, list.length - 2));
+      return;
+    }
+    docPages.set([]);
     selectedFile.set(null);
     this.previewProblem.set(null);
-    this.lastScan.set(null);
   }
 
   onExpiryChange(value: number): void {
@@ -308,6 +389,7 @@ export class UploadComponent implements OnInit {
 
     if (this.passwordError()) { showToast(this.passwordError(), 'error'); return; }
     if (this.previewProblem()) { showToast(this.previewProblem()!, 'error'); return; }
+    if (this.pagesProblem()) { showToast(this.pagesProblem()!, 'error'); return; }
     if (this.purposeOn() && !this.purposeClean()) {
       showToast('Pick or type a purpose, or turn the stamp off', 'error');
       return;
@@ -323,7 +405,8 @@ export class UploadComponent implements OnInit {
       : undefined;
     this.uploadService.uploadFile(f, password, this.expiry(), () => {
       this.shareService.getDailyUsage().catch(() => {});
-    }, purpose, idCard, { copies: this.copies(), colour: this.colour() });
+    }, purpose, idCard, { copies: this.copies(), colour: this.colour() },
+    this.isIdCard() ? [] : this.pages().slice(1).map(p => p.file));
   }
 
   goToDashboard(): void {

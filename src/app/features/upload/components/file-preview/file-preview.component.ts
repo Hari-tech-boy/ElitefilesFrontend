@@ -78,6 +78,8 @@ type PreviewState = 'loading' | 'ready' | 'error';
         </div>
         @if (pageCount() > 1) {
           <span class="stage__pages">Page 1 of {{ pageCount() }}</span>
+        } @else if (pageNo()) {
+          <span class="stage__pages">Page {{ pageNo() }} of {{ pageTotal() }}</span>
         }
       </div>
 
@@ -85,10 +87,10 @@ type PreviewState = 'loading' | 'ready' | 'error';
       <div class="info">
         <div class="info__top">
           <div class="info__file">
-            <p class="info__name" [title]="file().name">{{ file().name }}</p>
+            <p class="info__name" [title]="file().name">{{ pageNo() ? 'Page ' + pageNo() + ' · ' : '' }}{{ file().name }}</p>
             <p class="info__meta">{{ sizeText() }} · {{ isImage() ? 'Image, becomes a PDF' : 'PDF, kept as it is' }}</p>
           </div>
-          <button type="button" class="icon-btn info__remove" (click)="removed.emit()" aria-label="Remove this file">
+          <button type="button" class="icon-btn info__remove" (click)="removed.emit()" [attr.aria-label]="pageNo() ? 'Remove page ' + pageNo() : 'Remove this file'">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
@@ -256,6 +258,9 @@ export class FilePreviewComponent {
   scan = output<void>();
   /** True when this file is already a scan (button says "Adjust scan"). */
   scanned = input(false);
+  /** Multi-page scan: which page this is (1-based) and how many; 0 = not a scan page. */
+  pageNo = input(0);
+  pageTotal = input(0);
   /** Purpose stamp text to preview ("Only for SIM card · 28 Nov 2026"), or null. */
   stamp = input<string | null>(null);
 

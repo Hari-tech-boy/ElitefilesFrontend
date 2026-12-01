@@ -349,8 +349,8 @@
     font-size: 1.3rem;
     font-weight: 700;
     color: var(--color-accent-bright);
-    &:disabled { color: var(--color-text-muted); opacity: 0.5; }
-    &:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+    &:disabled { opacity: 0.4; }
+    // keyboard focus ring: the global :focus-visible style in styles.scss
   }
   &__value { min-width: 84px; text-align: center; font-size: 0.92rem; color: var(--color-text-secondary); strong { color: var(--color-text-primary); font-size: 1.05rem; } }
 }

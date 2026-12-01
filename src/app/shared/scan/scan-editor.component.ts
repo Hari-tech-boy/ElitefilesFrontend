@@ -166,7 +166,9 @@ const LOUPE_ZOOM = 3;       // how much bigger than on screen
     .bar__step { font-size: 0.8rem; font-weight: 700; color: var(--color-text-muted); padding-right: 6px; }
 
     /* ── Stage: the photo with its corners, or the preview ── */
-    .stage { position: relative; display: grid; place-items: center; padding: 18px; overflow: hidden; touch-action: none; }
+    /* minmax(0, 1fr): the stage's own row has a fixed height, so the preview's
+       max-height: 100% works (without it a tall page ran off a laptop screen) */
+    .stage { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-height: 0; padding: 18px; overflow: hidden; touch-action: none; }
     .frame { position: relative; user-select: none; -webkit-user-select: none; }
     .frame__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 2px; pointer-events: none; }
     .frame__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
