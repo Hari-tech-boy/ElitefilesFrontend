@@ -6,6 +6,8 @@ import { ShareService } from '../../core/services/share.service';
 import { authUser } from '../../state/auth/auth.state';
 import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout } from '../../state/upload/upload.state';
 import { IdCardSheetComponent } from './components/id-card-sheet/id-card-sheet.component';
+import { ScanEditorComponent } from '../../shared/scan/scan-editor.component';
+import { ScanChoice } from '../../shared/scan/scan-image';
 import { PURPOSE_MAX, PURPOSE_PRESETS, cleanPurpose, purposeProblem, stampLabel } from '../../shared/utils/purpose-stamp';
 import { dailyUsage } from '../../state/share/share.state';
 import { ButtonComponent } from '../../shared/components/button/button.component';
@@ -26,7 +28,7 @@ import {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent, IdCardSheetComponent],
+  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent, IdCardSheetComponent, ScanEditorComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -155,6 +157,38 @@ export class UploadComponent implements OnInit {
     frontTurn.set(0);
     backTurn.set(0);
     this.previewProblem.set(null);
+    this.lastScan.set(null);
+  }
+
+  // ── Scanner (Document mode): camera photo / "Crop & enhance" ──
+  /** The photo open in the scan editor, and the earlier choice when reopened. */
+  scanning = signal<{ file: File; initial: ScanChoice | null } | null>(null);
+  /** The ORIGINAL photo behind the current scan, so a re-adjust starts from it. */
+  private lastScan = signal<{ original: File; choice: ScanChoice } | null>(null);
+  isScanned = computed(() => !!this.lastScan());
+
+  /** "Take photo" → straight into the scan editor. */
+  onPhotoTaken(file: File): void {
+    this.lastScan.set(null);
+    this.scanning.set({ file, initial: null });
+  }
+
+  /** "Crop & enhance" / "Adjust scan" on the print preview. */
+  openScan(): void {
+    const last = this.lastScan();
+    const f = this.file();
+    if (last) this.scanning.set({ file: last.original, initial: last.choice });
+    else if (f) this.scanning.set({ file: f, initial: null });
+  }
+
+  /** The editor made the scan: it becomes the file to share. */
+  onScanDone(result: { file: File; choice: ScanChoice }): void {
+    const s = this.scanning();
+    if (!s) return;
+    selectedFile.set(result.file);
+    this.previewProblem.set(null);
+    this.lastScan.set({ original: s.file, choice: result.choice });
+    this.scanning.set(null);
   }
 
   // A problem the print preview found that would make the upload fail anyway
@@ -232,12 +266,14 @@ export class UploadComponent implements OnInit {
   }
 
   onFileSelected(file: File): void {
+    this.lastScan.set(null);
     selectedFile.set(file);
   }
 
   removeFile(): void {
     selectedFile.set(null);
     this.previewProblem.set(null);
+    this.lastScan.set(null);
   }
 
   onExpiryChange(value: number): void {

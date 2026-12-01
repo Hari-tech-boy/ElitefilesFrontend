@@ -18,7 +18,8 @@
 //
 // How it connects: upload.component.html shows <app-file-preview> instead of
 // the plain file row. `problem` tells the page to disable "Protect & Share";
-// `removed` clears the chosen file.
+// `removed` clears the chosen file. `scan` (photos only) opens the scan
+// editor: crop to the page, flatten, Enhanced / Black & white.
 // The layout numbers come from shared/utils/print-layout.ts (a copy of the
 // server's rules in backend/src/modules/pdf/convert/print-layout.ts).
 // ============================================================================
@@ -105,6 +106,12 @@ type PreviewState = 'loading' | 'ready' | 'error';
               <li class="fact fact--good">Original quality</li>
             }
           </ul>
+          @if (isImage()) {
+            <button type="button" class="scan-btn" (click)="scan.emit()">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M8 9h8M8 12h8M8 15h5" /></svg>
+              <span>{{ scanned() ? 'Adjust scan' : 'Crop & enhance' }}<small>{{ scanned() ? 'Corners, look, turn' : 'Scanner look: flat page, white paper, sharp text' }}</small></span>
+            </button>
+          }
           @if (isImage() && layout()?.shrunk) {
             <p class="note note--warn">
               Small image: it prints smaller so it stays sharp. For a full page, use a bigger photo or a scan.
@@ -215,6 +222,16 @@ type PreviewState = 'loading' | 'ready' | 'error';
     }
 
     .note { font-size: 0.85rem; line-height: 1.45; padding: 10px 12px; border-radius: var(--radius-md); }
+    .scan-btn {
+      display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px;
+      border-radius: var(--radius-md); border: 1px solid var(--color-border-accent);
+      background: rgb(var(--accent-rgb) / 0.12); color: var(--color-text-primary);
+      font-size: 0.9rem; font-weight: 700; text-align: left;
+    }
+    .scan-btn svg { flex: none; color: var(--color-accent-bright); }
+    .scan-btn span { display: grid; gap: 1px; }
+    .scan-btn small { font-size: 0.74rem; font-weight: 500; color: var(--color-text-muted); }
+    .scan-btn:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
     .note--warn { color: var(--color-pro-light); background: rgb(var(--pro-rgb) / 0.1); border: 1px solid rgb(var(--pro-rgb) / 0.28); }
     .note--bad { color: var(--color-danger-soft); background: rgb(var(--danger-rgb) / 0.14); border: 1px solid rgb(var(--danger-rgb) / 0.35); }
 
@@ -235,6 +252,10 @@ export class FilePreviewComponent {
   problem = output<string | null>();
   /** "Remove this file" pressed. */
   removed = output<void>();
+  /** "Crop & enhance" pressed (photos only). */
+  scan = output<void>();
+  /** True when this file is already a scan (button says "Adjust scan"). */
+  scanned = input(false);
   /** Purpose stamp text to preview ("Only for SIM card · 28 Nov 2026"), or null. */
   stamp = input<string | null>(null);
 

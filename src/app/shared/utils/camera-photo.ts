@@ -41,7 +41,7 @@ export async function fitPhotoToLimit(file: File): Promise<File | null> {
 
   let bitmap: ImageBitmap;
   try {
-    bitmap = await decodeSmall(file);
+    bitmap = await decodeUpright(file, LONG_SIDE);
   } catch {
     return null;
   }
@@ -73,14 +73,14 @@ export async function fitPhotoToLimit(file: File): Promise<File | null> {
 
 /**
  * Decodes the photo upright (its rotation flag applied). Asks the browser
- * to decode straight to about 4000 px when it can, so a 108 MP photo does
- * not need ~430 MB of memory on a phone. Only the width is given, so the
- * shape is always kept.
+ * to decode straight to about `longSide` px when it can, so a 108 MP photo
+ * does not need ~430 MB of memory on a phone. Only the width is given, so
+ * the shape is always kept. Also used by the scan editor (shared/scan).
  */
-async function decodeSmall(file: File): Promise<ImageBitmap> {
+export async function decodeUpright(file: File, longSide: number): Promise<ImageBitmap> {
   const size = await naturalSize(file).catch(() => null);
   if (size) {
-    const k = LONG_SIDE / Math.max(size.w, size.h);
+    const k = longSide / Math.max(size.w, size.h);
     if (k < 1) {
       try {
         return await createImageBitmap(file, {

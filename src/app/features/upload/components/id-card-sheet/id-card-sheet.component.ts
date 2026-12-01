@@ -16,6 +16,10 @@
 // Take photo: on phones and tablets each empty slot has "Take photo"
 //   (opens the back camera at once) and "Choose" (gallery / files). A photo
 //   over 10 MB is made smaller on the phone (shared/utils/camera-photo.ts).
+// Scan: a camera photo opens the scan editor (shared/scan) in card mode: the
+//   card's corners are found, the photo is flattened to the exact card shape
+//   (so it prints at real size) and cleaned. "Crop" on a filled slot opens
+//   it for any photo; it always starts again from the ORIGINAL photo.
 // Privacy: everything happens in this browser; photos are only shown from
 //   local object URLs. Nothing is uploaded until "Protect & Share".
 // How it connects: upload.component.html shows it in ID-card mode. It reads
@@ -28,6 +32,8 @@ import { selectedFile, backFile, frontTurn, backTurn, QuarterTurn } from '../../
 import { cardBoxes, CARD_W, CARD_H, SHEET_W } from '../../../../shared/utils/id-card-layout';
 import { stampGeometry, textWidthAt1pt } from '../../../../shared/utils/purpose-stamp';
 import { fitPhotoToLimit, isHeic, isPhoneOrTablet, UPLOAD_MAX_BYTES } from '../../../../shared/utils/camera-photo';
+import { ScanEditorComponent } from '../../../../shared/scan/scan-editor.component';
+import { ScanChoice } from '../../../../shared/scan/scan-image';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = UPLOAD_MAX_BYTES;
@@ -48,7 +54,12 @@ interface SideView {
 @Component({
   selector: 'app-id-card-sheet',
   standalone: true,
+  imports: [ScanEditorComponent],
   template: `
+    @if (scanning(); as sc) {
+      <app-scan-editor [file]="sc.file" [initial]="sc.initial" kind="card"
+                       (done)="onScanDone(sc.side, sc.file, $event)" (cancelled)="scanning.set(null)" />
+    }
     <section class="idc card pop" aria-label="ID card on one page">
       <!-- ── The two photo slots ── -->
       <div class="slots">
@@ -57,10 +68,14 @@ interface SideView {
             <p class="slot__label">{{ side === 'front' ? 'Front' : 'Back' }}</p>
             @if (fileOf(side); as f) {
               <div class="slot__file">
-                <span class="slot__thumb" aria-hidden="true">
+                <span class="slot__thumb" [title]="f.name" aria-hidden="true">
                   @if (view(side); as v) { <img [src]="v.url" alt="" /> }
                 </span>
-                <span class="slot__name" [title]="f.name">{{ f.name }}</span>
+                <div class="slot__acts">
+                <button type="button" class="icon-btn" (click)="openScan(side)"
+                        [attr.aria-label]="'Crop and enhance the ' + side + ' photo'">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><rect x="8" y="9" width="8" height="6" rx="1" /></svg>
+                </button>
                 <button type="button" class="icon-btn" (click)="turn(side)"
                         [attr.aria-label]="'Turn the ' + side + ' photo a quarter turn'">
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
@@ -69,6 +84,7 @@ interface SideView {
                         [attr.aria-label]="'Remove the ' + side + ' photo'">
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
+                </div>
               </div>
             } @else if (busy[side]()) {
               <p class="slot__busy" role="status">Getting the photo ready…</p>
@@ -77,7 +93,7 @@ interface SideView {
               <div class="slot__duo">
                 <label class="slot__btn slot__btn--camera">
                   <input type="file" accept="image/*" capture="environment"
-                         (change)="pick(side, $event)"
+                         (change)="pick(side, $event, true)"
                          [attr.aria-label]="'Take a photo of the ' + side + ' of the card'" />
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3.5" /></svg>
                   <span>Take photo</span>
@@ -178,15 +194,15 @@ interface SideView {
     .slot__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     .slot__pick svg { color: var(--color-accent-bright); }
     .slot__file {
-      display: flex; align-items: center; gap: 4px;
+      display: grid; gap: 4px;
       min-height: 88px; padding: 6px;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
       background: rgb(var(--fg-rgb) / 0.04);
     }
-    .slot__thumb { position: relative; flex: none; width: 56px; height: 40px; border-radius: 4px; overflow: hidden; background: var(--color-paper); }
+    .slot__thumb { position: relative; width: 100%; aspect-ratio: 85.6 / 53.98; max-height: 96px; border-radius: 4px; overflow: hidden; background: var(--color-paper); }
     .slot__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .slot__name { flex: 1; min-width: 0; font-size: 0.75rem; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slot__acts { display: flex; justify-content: space-between; }
     .slot__file .icon-btn { flex: none; width: 40px; height: 40px; }
     /* Phone / tablet: "Take photo" + "Choose" stacked in the slot */
     .slot__duo { display: grid; gap: 6px; min-height: 88px; }
@@ -289,6 +305,13 @@ export class IdCardSheetComponent {
   readonly canTakePhoto = isPhoneOrTablet();
   // Set when the sheet leaves the page (switch to Document while a photo is shrinking)
   private gone = false;
+  /** The photo open in the scan editor (which side, the photo, earlier choice). */
+  scanning = signal<{ side: Side; file: File; initial: ScanChoice | null } | null>(null);
+  /** Per side: the ORIGINAL photo behind a scan, so "Crop" never scans a scan. */
+  private scans = {
+    front: signal<{ original: File; choice: ScanChoice } | null>(null),
+    back: signal<{ original: File; choice: ScanChoice } | null>(null),
+  };
 
   // A purpose too long for a card blocks the upload (the server refuses it)
   private stampProblem = computed(() =>
@@ -335,8 +358,12 @@ export class IdCardSheetComponent {
     return this.views[side]();
   }
 
-  /** A photo was chosen or taken in a slot (type and size checked here first). */
-  async pick(side: Side, e: Event): Promise<void> {
+  /**
+   * A photo was chosen or taken in a slot (type and size checked here first).
+   * @param scan true for "Take photo": the photo goes to the scan editor
+   *             first (it handles big photos itself)
+   */
+  async pick(side: Side, e: Event, scan = false): Promise<void> {
     const input = e.target as HTMLInputElement;
     const picked = input.files?.[0];
     input.value = '';
@@ -348,8 +375,9 @@ export class IdCardSheetComponent {
         : `${name} photo: use a JPG, PNG or WEBP photo (not a PDF).`);
       return;
     }
-    // A big camera photo (50 / 108 MP mode) is made smaller here instead of refused
     this.errors[side].set(null);
+    if (scan) { this.scanning.set({ side, file: picked, initial: null }); return; }
+    // A big photo (50 / 108 MP mode) is made smaller here instead of refused
     let file: File | null = picked;
     if (picked.size > MAX_BYTES) {
       this.busy[side].set(true);
@@ -360,8 +388,26 @@ export class IdCardSheetComponent {
       this.errors[side].set(`${name} photo: larger than 10 MB and could not be made smaller. Use a smaller photo.`);
       return;
     }
+    this.scans[side].set(null);
     if (side === 'front') { selectedFile.set(file); frontTurn.set(0); }
     else { backFile.set(file); backTurn.set(0); }
+  }
+
+  /** Crop: opens the scan editor on this side's ORIGINAL photo. */
+  openScan(side: Side): void {
+    const last = this.scans[side]();
+    const file = last?.original ?? this.fileOf(side);
+    if (file) this.scanning.set({ side, file, initial: last?.choice ?? null });
+  }
+
+  /** The editor made the flat card: it replaces the photo in that slot. */
+  onScanDone(side: Side, original: File, result: { file: File; choice: ScanChoice }): void {
+    this.scanning.set(null);
+    if (this.gone) return;
+    this.errors[side].set(null);
+    this.scans[side].set({ original, choice: result.choice });
+    if (side === 'front') { selectedFile.set(result.file); frontTurn.set(0); }
+    else { backFile.set(result.file); backTurn.set(0); }
   }
 
   /** ↻: a quarter turn clockwise (the server turns the real photo the same way). */
@@ -374,6 +420,7 @@ export class IdCardSheetComponent {
     if (side === 'front') { selectedFile.set(null); frontTurn.set(0); }
     else { backFile.set(null); backTurn.set(0); }
     this.errors[side].set(null);
+    this.scans[side].set(null);
   }
 
   /** Purpose stamp size on a card (one row), as % of the sheet width; '' = does not fit. */
@@ -397,7 +444,7 @@ export class IdCardSheetComponent {
       const ratio = v.width / v.height;
       if (ratio < 1) out.push(`${name} photo is standing up. Press ↻ to turn it so the card lies flat.`);
       else if (Math.abs(ratio - CARD_RATIO) / CARD_RATIO > 0.12) {
-        out.push(`${name} photo is not cropped to the card, so the card will print smaller than real size. Crop it to the card's edges (your phone's scanner app does this).`);
+        out.push(`${name} photo is not cropped to the card, so the card will print smaller than real size. Press the crop button to fit it to the card's edges.`);
       }
     }
     return out;

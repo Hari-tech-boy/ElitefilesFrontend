@@ -67,14 +67,22 @@
     @if (isIdCard()) {
       <app-id-card-sheet [stamp]="stampPreview()" (problem)="previewProblem.set($event)" />
     } @else if (!file()) {
-      <app-drag-drop-zone class="rise" style="--i: 3" (fileSelected)="onFileSelected($event)" />
+      <app-drag-drop-zone class="rise" style="--i: 3" (fileSelected)="onFileSelected($event)" (photoTaken)="onPhotoTaken($event)" />
     } @else {
       <!-- Print preview: the A4 page the shop will print, made on this device -->
       <app-file-preview
         [file]="file()!"
         [stamp]="stampPreview()"
+        [scanned]="isScanned()"
         (problem)="previewProblem.set($event)"
-        (removed)="removeFile()" />
+        (removed)="removeFile()"
+        (scan)="openScan()" />
+    }
+
+    <!-- Scanner: full screen over the page while open -->
+    @if (scanning(); as s) {
+      <app-scan-editor [file]="s.file" [initial]="s.initial" kind="document"
+                       (done)="onScanDone($event)" (cancelled)="scanning.set(null)" />
     }
 
     <!-- Step 2: settings -->
