@@ -27,27 +27,7 @@ import {
 } from '@angular/core';
 import { previewLayout, PrintPreviewLayout } from '../../../../shared/utils/print-layout';
 import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../../../shared/utils/pdfjs-loader';
-import { stampGeometry } from '../../../../shared/utils/purpose-stamp';
-
-/**
- * What: width of `text` in Helvetica Bold at 1 pt (the stamp's PDF font),
- * measured with a canvas (Arial Bold has the same widths). Cached per text.
- */
-const widthCache = new Map<string, number>();
-function textWidthAt1pt(text: string): number {
-  let w = widthCache.get(text);
-  if (w === undefined) {
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (ctx) {
-      ctx.font = 'bold 100px Helvetica, Arial, sans-serif';
-      w = ctx.measureText(text).width / 100;
-    } else {
-      w = text.length * 0.6; // rough fallback
-    }
-    widthCache.set(text, w);
-  }
-  return w;
-}
+import { stampGeometry, textWidthAt1pt } from '../../../../shared/utils/purpose-stamp';
 
 /** Same limits as the server (backend/src/modules/pdf/pdf-limits.ts). */
 const MAX_PDF_PAGES = 50;

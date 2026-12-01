@@ -47,6 +47,13 @@ type ViewState =
  * reaches zero. Security rules kept: no download button, right-click blocked
  * on the pages, trimmed password used for both server check and pdf.js.
  */
+/** One page prepared for printing (object URL of a print-resolution image). */
+interface PrintImage { url: string; widthMm: number; landscape: boolean }
+
+/** Print resolution: 300 dpi, lowered for huge pages to stay within ~25 MP. */
+const PRINT_DPI = 300;
+const PRINT_MAX_PIXELS = 25_000_000;
+
 @Component({
   selector: 'app-public-share',
   standalone: true,
@@ -170,9 +177,11 @@ type ViewState =
             <span class="ring-wait skeleton" aria-hidden="true"></span>
           }
 
-          <button type="button" class="print-btn" (click)="printDoc()" aria-label="Print document">
+          <button type="button" class="print-btn" (click)="printDoc()"
+                  [disabled]="preparingPrint()"
+                  [attr.aria-label]="preparingPrint() ? 'Preparing pages for printing' : 'Print document'">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
-            <span>Print</span>
+            <span>{{ preparingPrint() ? 'Preparing…' : 'Print' }}</span>
           </button>
         </header>
 
@@ -183,7 +192,9 @@ type ViewState =
               <div class="paper paper--wait skeleton" aria-hidden="true"></div>
             }
             @for (page of pdfPages(); track page) {
-              <figure class="paper rise" [style.--i]="page < 4 ? page - 1 : 3">
+              <figure class="paper rise" [style.--i]="page < 4 ? page - 1 : 3"
+                      [style.--page-w]="pageWidthMm(page)"
+                      [class.paper--landscape]="isLandscape(page)">
                 <canvas
                   [id]="'pdf-page-' + page"
                   class="pdf-page-canvas"
@@ -193,6 +204,16 @@ type ViewState =
               @if (pdfPages().length > 1) {
                 <p class="page-no">Page {{ page }} of {{ pdfPages().length }}</p>
               }
+            }
+          </div>
+        }
+
+        <!-- Print-only copies of the pages at print resolution (made when the
+             Print button is pressed, freed when the print dialog closes) -->
+        @if (printImages().length) {
+          <div class="print-pages" aria-hidden="true">
+            @for (img of printImages(); track img.url) {
+              <img [src]="img.url" alt="" [style.width.mm]="img.widthMm" [class.print-land]="img.landscape" />
             }
           </div>
         }
@@ -411,14 +432,35 @@ type ViewState =
       .pdf-scroll-area { padding: 32px 24px 8px; gap: 10px; }
     }
 
-    /* Printing: only the pages, on plain white paper */
+    .print-pages { display: none; }
+
+    /* Printing: only the pages, on plain white paper, at their REAL size.
+       margin: 0 stops the browser shrinking the page into its own margins
+       (an Aadhaar card must print at exactly 85.6 x 54 mm). Our PDFs carry
+       their own white margins (10 mm for photos), so nothing is cut off. */
+    /* A4 paper (India's standard): without this, a printer set to US Letter
+       would cut off the bottom 18 mm of every A4 page */
+    @page { size: A4 portrait; margin: 0; }
+    @page landscape-sheet { size: A4 landscape; margin: 0; }
     @media print {
       .topbar,
       .site-footer,
       .page-no { display: none !important; }
       :host { min-height: 0; background: var(--color-paper); }
       .pdf-scroll-area { background: var(--color-paper); padding: 0; gap: 0; }
-      .paper { max-width: none; box-shadow: none; border-radius: 0; animation: none; break-inside: avoid; }
+      /* Ctrl+P fallback: the screen pages, each at its physical width */
+      .paper {
+        width: var(--page-w, 100%);
+        max-width: 100%;
+        box-shadow: none; border-radius: 0; animation: none;
+        break-inside: avoid; break-after: page;
+      }
+      .paper--landscape { page: landscape-sheet; }
+      /* Print button: the print-resolution copies replace the screen pages */
+      .print-pages { display: block; }
+      :host(.has-print-pages) .pdf-scroll-area { display: none !important; }
+      .print-pages img { display: block; max-width: 100%; height: auto; margin: 0; break-after: page; }
+      .print-pages img.print-land { page: landscape-sheet; }
     }
   `]
 })
@@ -439,6 +481,12 @@ export class PublicShareComponent implements OnInit {
   // null when the server did not say (older server, or lockout not set up)
   attemptsLeft = signal<number | null>(null);
   pdfPages = signal<number[]>([]);
+  // Each page's physical size in mm (from the PDF, 1 pt = 1/72 inch)
+  private pageSizesMm = signal<Record<number, { w: number; h: number }>>({});
+  // Print button: true while pages are rendered at print resolution
+  preparingPrint = signal(false);
+  // Print-resolution page images, alive only while the print dialog is open
+  printImages = signal<PrintImage[]>([]);
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
   // UI only: show the typed password as plain text (eye button)
@@ -640,6 +688,8 @@ export class PublicShareComponent implements OnInit {
             if (this.torndown) return; // share ended mid-render
             const page = await pdf.getPage(i);
             if (this.torndown) return;
+            const base = page.getViewport({ scale: 1 });
+            this.pageSizesMm.update(m => ({ ...m, [i]: { w: (base.width * 25.4) / 72, h: (base.height * 25.4) / 72 } }));
             const viewport = page.getViewport({ scale: 1.5 });
             const canvas = document.getElementById(
               'pdf-page-' + i
@@ -715,12 +765,82 @@ export class PublicShareComponent implements OnInit {
       this.openedWith = '';
       this.enteredPassword = '';
       this.isLoading.set(false);
+      this.clearPrintImages();
     }
     if (showEnded) this.viewState.set('EXPIRED');
   }
 
-  printDoc() {
-    window.print();
+  /** CSS width of a page on paper, e.g. "210.00mm" (null until known). */
+  pageWidthMm(page: number): string | null {
+    const s = this.pageSizesMm()[page];
+    return s ? `${s.w.toFixed(2)}mm` : null;
+  }
+
+  isLandscape(page: number): boolean {
+    const s = this.pageSizesMm()[page];
+    return !!s && s.w > s.h;
+  }
+
+  /**
+   * What: the Print button. Renders every page again at print resolution
+   * (300 dpi; the screen copy is only ~108 dpi, which made prints soft),
+   * then opens the browser's print dialog. Each page prints at its real
+   * physical size (A4 = 210 mm, an Aadhaar card = 85.6 mm).
+   * The print images exist only while the dialog is open: they are freed
+   * on "afterprint" (and by teardown() if the share ends meanwhile).
+   */
+  async printDoc() {
+    const doc = this.pdfDoc;
+    if (!doc) { window.print(); return; }
+    if (this.preparingPrint()) return;
+    this.preparingPrint.set(true);
+    this.clearPrintImages();
+    const images: PrintImage[] = [];
+    let handedOver = false;
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        if (this.torndown) return;
+        const page = await doc.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
+        const viewport = page.getViewport({ scale: dpi / 72 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
+        const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+        canvas.width = 0; canvas.height = 0; // free the pixels at once
+        if (!blob || this.torndown) return;
+        images.push({ url: URL.createObjectURL(blob), widthMm: (base.width * 25.4) / 72, landscape: base.width > base.height });
+      }
+      this.printImages.set(images);
+      handedOver = true;
+      this.host.nativeElement.classList.add('has-print-pages');
+      // Let Angular put the <img>s on the page and decode them, then print
+      await new Promise(r => setTimeout(r, 0));
+      await Promise.all(Array.from(this.host.nativeElement.querySelectorAll<HTMLImageElement>('.print-pages img'))
+        .map(img => img.decode().catch(() => {})));
+      if (this.torndown) return;
+      window.addEventListener('afterprint', () => this.clearPrintImages(), { once: true });
+      window.print();
+    } catch (err) {
+      if (!this.torndown) {
+        console.error('Print preparation failed, printing the screen pages:', err);
+        this.clearPrintImages();
+        window.print();
+      }
+    } finally {
+      // Images that never reached printImages (share ended mid-way) are freed here
+      if (!handedOver) images.forEach(i => URL.revokeObjectURL(i.url));
+      this.preparingPrint.set(false);
+    }
+  }
+
+  /** Frees the print-resolution images (object URLs) and shows the screen pages again. */
+  private clearPrintImages() {
+    this.printImages().forEach(i => URL.revokeObjectURL(i.url));
+    this.printImages.set([]);
+    this.host.nativeElement.classList.remove('has-print-pages');
   }
 
   formatTime(seconds: number): string {

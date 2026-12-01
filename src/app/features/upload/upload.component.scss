@@ -294,3 +294,41 @@
   input:checked + .switch__track .switch__thumb { transform: translateX(20px); background: var(--color-on-accent); }
   input:focus-visible + .switch__track { outline: 2px solid var(--color-accent-bright); outline-offset: 3px; }
 }
+
+// ── Document / ID card switch (segmented control) ──
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: rgb(var(--fg-rgb) / 0.04);
+
+  &__opt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    transition: background var(--transition-base), color var(--transition-fast);
+    svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    &:hover { color: var(--color-text-primary); }
+    &:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+  }
+  // "· front + back" only where it fits on one line (the slots say it anyway)
+  &__more { @media (max-width: 420px) { display: none; } }
+
+  &__opt--on,
+  &__opt--on:hover {
+    color: var(--color-on-accent);
+    background: var(--grad-accent);
+    box-shadow: var(--shadow-glow-accent);
+  }
+}

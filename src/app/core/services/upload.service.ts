@@ -23,8 +23,17 @@ export class UploadService {
    * feature…") so the page can show the real reason instead of "try again".
    * `onUsageChanged` lets the page reload the "x of 3 used today" bar.
    * `purpose` (optional) is the stamp text; the server checks it again.
+   * `idCard` (optional): "Aadhaar on one page" — `file` is the card's FRONT
+   * photo, `idCard.back` the BACK, plus each side's quarter turn.
    */
-  uploadFile(file: File, password: string, expiry: number, onUsageChanged?: () => void, purpose = ''): void {
+  uploadFile(
+    file: File,
+    password: string,
+    expiry: number,
+    onUsageChanged?: () => void,
+    purpose = '',
+    idCard?: { back: File; frontTurn: number; backTurn: number }
+  ): void {
     uploadStage.set('UPLOADING');
     uploadProgress.set(0);
     uploadError.set('');
@@ -37,6 +46,12 @@ export class UploadService {
     }
     if (purpose) {
       formData.append('purpose', purpose);
+    }
+    if (idCard) {
+      formData.append('layout', 'id-card');
+      formData.append('back', idCard.back);
+      formData.append('frontTurn', String(idCard.frontTurn));
+      formData.append('backTurn', String(idCard.backTurn));
     }
 
     this.http.post<{ success: boolean; data: ShareResult }>(

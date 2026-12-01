@@ -71,7 +71,13 @@ export interface StampGeometry {
  * 3 rows portrait / 2 landscape, fewer if needed; null = page too small.
  * Copy of backend/src/modules/pdf/stamp/purpose-stamp.ts stampGeometry().
  */
-export function stampGeometry(seenW: number, seenH: number, widthPer1pt: number, capPer1pt = STAMP_CAP_PER_PT): StampGeometry | null {
+export function stampGeometry(
+  seenW: number,
+  seenH: number,
+  widthPer1pt: number,
+  capPer1pt = STAMP_CAP_PER_PT,
+  maxLines = 3
+): StampGeometry | null {
   if (!(seenW > 0 && seenH > 0 && widthPer1pt > 0)) return null;
   const short = Math.min(seenW, seenH);
   const margin = Math.min(18, short * 0.04);
@@ -80,7 +86,7 @@ export function stampGeometry(seenW: number, seenH: number, widthPer1pt: number,
   const boxH = capPer1pt + 2 * PAD_Y;
   const halfXPer1 = (boxW / 2) * Math.cos(ANGLE) + (boxH / 2) * Math.sin(ANGLE);
   const halfYPer1 = (boxW / 2) * Math.sin(ANGLE) + (boxH / 2) * Math.cos(ANGLE);
-  const preferred = seenW > seenH ? 2 : 3;
+  const preferred = Math.max(1, Math.min(maxLines, seenW > seenH ? 2 : 3));
   for (let lines = preferred; lines >= 1; lines--) {
     const maxOffset = (seenH * ((lines - 1) / 2)) / lines;
     const size = Math.min((seenW / 2 - margin) / halfXPer1, (seenH / 2 - margin - maxOffset) / halfYPer1, maxFont);
@@ -94,4 +100,24 @@ export function stampGeometry(seenW: number, seenH: number, widthPer1pt: number,
 /** The full stamp text: "<purpose> · <date>". */
 export function stampLabel(purpose: string, now: Date = new Date()): string {
   return `${cleanPurpose(purpose)} · ${stampDate(now)}`;
+}
+
+/**
+ * What: width of `text` in Helvetica Bold at 1 pt (the stamp's PDF font),
+ * measured with a canvas (Arial Bold has the same widths). Cached per text.
+ */
+const widthCache = new Map<string, number>();
+export function textWidthAt1pt(text: string): number {
+  let w = widthCache.get(text);
+  if (w === undefined) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = 'bold 100px Helvetica, Arial, sans-serif';
+      w = ctx.measureText(text).width / 100;
+    } else {
+      w = text.length * 0.6; // rough fallback
+    }
+    widthCache.set(text, w);
+  }
+  return w;
 }

@@ -4,7 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { UploadService } from '../../core/services/upload.service';
 import { ShareService } from '../../core/services/share.service';
 import { authUser } from '../../state/auth/auth.state';
-import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout } from '../../state/upload/upload.state';
+import { IdCardSheetComponent } from './components/id-card-sheet/id-card-sheet.component';
 import { PURPOSE_MAX, PURPOSE_PRESETS, cleanPurpose, purposeProblem, stampLabel } from '../../shared/utils/purpose-stamp';
 import { dailyUsage } from '../../state/share/share.state';
 import { ButtonComponent } from '../../shared/components/button/button.component';
@@ -25,7 +26,7 @@ import {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent],
+  imports: [FormsModule, RouterLink, ButtonComponent, DragDropZoneComponent, ProcessingStatusComponent, FilePreviewComponent, IdCardSheetComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -102,7 +103,7 @@ export class UploadComponent implements OnInit {
   showPassword = signal(false);
 
   // Top 3-step indicator: 1 Choose file → 2 Settings → 3 Share (success page)
-  currentStep = computed(() => (this.file() ? 2 : 1));
+  currentStep = computed(() => (this.ready() ? 2 : 1));
   readonly wizardSteps = ['Choose file', 'Settings', 'Share'];
 
   // FREE usage bar: how full today's quota is (0–100) and whether it is used up
@@ -138,6 +139,24 @@ export class UploadComponent implements OnInit {
     purposeOn.set((e.target as HTMLInputElement).checked);
   }
 
+  // ── "Aadhaar on one page" (ID card front + back on one A4) ──
+  layout = uploadLayout;
+  backFile = backFile;
+  isIdCard = computed(() => this.layout() === 'id-card');
+  /** Something to upload: one document, or both sides of the card. */
+  ready = computed(() => (this.isIdCard() ? !!this.file() && !!this.backFile() : !!this.file()));
+
+  /** Document / ID card switch. Switching clears the chosen photos/file. */
+  setLayout(next: UploadLayout): void {
+    if (next === this.layout()) return;
+    uploadLayout.set(next);
+    selectedFile.set(null);
+    backFile.set(null);
+    frontTurn.set(0);
+    backTurn.set(0);
+    this.previewProblem.set(null);
+  }
+
   // A problem the print preview found that would make the upload fail anyway
   // (PDF with its own password, over 50 pages, damaged file). "Protect &
   // Share" stays disabled while it is set. Filled by <app-file-preview>.
@@ -160,7 +179,9 @@ export class UploadComponent implements OnInit {
   processSteps = computed((): ProcessStep[] => {
     const steps = [
       { key: 'upload', label: 'Uploading' },
-      ...(this.isImage() ? [{ key: 'convert', label: 'Converting to PDF' }] : []),
+      ...(this.isIdCard()
+        ? [{ key: 'convert', label: 'Placing both sides on one page' }]
+        : this.isImage() ? [{ key: 'convert', label: 'Converting to PDF' }] : []),
       { key: 'encrypt', label: 'Encrypting with AES-256' },
       { key: 'link', label: 'Creating your secure link' },
     ];
@@ -225,6 +246,10 @@ export class UploadComponent implements OnInit {
 
   onUpload(): void {
     const f = this.file();
+    if (this.isIdCard() && (!f || !this.backFile())) {
+      showToast('Add a photo of the front and the back of the card', 'error');
+      return;
+    }
     if (!f) { showToast('Please select a file', 'error'); return; }
 
     const u = this.usage();
@@ -244,9 +269,13 @@ export class UploadComponent implements OnInit {
     // FREE users never send a password; the server generates one
     const password = this.isPro() ? this.password().trim() : '';
     const purpose = this.purposeOn() ? this.purposeClean() : '';
+    const back = this.backFile();
+    const idCard = this.isIdCard() && back
+      ? { back, frontTurn: frontTurn(), backTurn: backTurn() }
+      : undefined;
     this.uploadService.uploadFile(f, password, this.expiry(), () => {
       this.shareService.getDailyUsage().catch(() => {});
-    }, purpose);
+    }, purpose, idCard);
   }
 
   goToDashboard(): void {

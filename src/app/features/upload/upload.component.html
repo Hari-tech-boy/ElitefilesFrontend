@@ -47,8 +47,26 @@
       }
     </ol>
 
-    <!-- Step 1: drop zone, or the chosen file -->
-    @if (!file()) {
+    <!-- What to share: one document, or both sides of an ID card on one page -->
+    <div class="mode rise" style="--i: 3" role="radiogroup" aria-label="What are you sharing?">
+      <button type="button" class="mode__opt" role="radio"
+              [attr.aria-checked]="!isIdCard()" [class.mode__opt--on]="!isIdCard()"
+              (click)="setLayout('document')">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>
+        Document
+      </button>
+      <button type="button" class="mode__opt" role="radio"
+              [attr.aria-checked]="isIdCard()" [class.mode__opt--on]="isIdCard()"
+              (click)="setLayout('id-card')">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M7 10h6M7 14h4" /><circle cx="17" cy="12" r="1.6" /></svg>
+        ID card<span class="mode__more">&nbsp;· front + back</span>
+      </button>
+    </div>
+
+    <!-- Step 1: ID card sheet, or drop zone / the chosen file -->
+    @if (isIdCard()) {
+      <app-id-card-sheet [stamp]="stampPreview()" (problem)="previewProblem.set($event)" />
+    } @else if (!file()) {
       <app-drag-drop-zone class="rise" style="--i: 3" (fileSelected)="onFileSelected($event)" />
     } @else {
       <!-- Print preview: the A4 page the shop will print, made on this device -->
@@ -202,12 +220,12 @@
 
     <!-- Call to action: sticky glass bar on phones, normal button on bigger screens -->
     <div class="cta">
-      <app-button (click)="onUpload()" [disabled]="!file() || !!previewProblem()">
+      <app-button (click)="onUpload()" [disabled]="!ready() || !!previewProblem()">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
         Protect &amp; Share
       </app-button>
-      @if (!file()) {
-        <p class="cta__hint">Choose a file to continue</p>
+      @if (!ready()) {
+        <p class="cta__hint">{{ isIdCard() ? 'Add the front and back photos to continue' : 'Choose a file to continue' }}</p>
       }
     </div>
 

@@ -16,6 +16,14 @@ export const expiryMinutes = signal<number>(10);
 // on/off switch and the text. Empty text = no stamp.
 export const purposeOn = signal<boolean>(false);
 export const purposeText = signal<string>('');
+// "Aadhaar on one page": 'id-card' = selectedFile is the card's FRONT photo,
+// backFile its BACK; each side can be turned in quarter turns (↻ button).
+export type UploadLayout = 'document' | 'id-card';
+export type QuarterTurn = 0 | 90 | 180 | 270;
+export const uploadLayout = signal<UploadLayout>('document');
+export const backFile = signal<File | null>(null);
+export const frontTurn = signal<QuarterTurn>(0);
+export const backTurn = signal<QuarterTurn>(0);
 // Message from the server when an upload is rejected, e.g.
 // "Invalid expiry for the FREE plan. Allowed minutes: 5, 10"
 export const uploadError = signal<string>('');
@@ -35,6 +43,10 @@ export function resetUploadState(): void {
   expiryMinutes.set(10);
   purposeOn.set(false);
   purposeText.set('');
+  uploadLayout.set('document');
+  backFile.set(null);
+  frontTurn.set(0);
+  backTurn.set(0);
 }
 
 // ── Hand-off from upload to share-success (holds the real password) ────────

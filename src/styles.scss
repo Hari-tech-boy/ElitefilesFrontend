@@ -60,6 +60,8 @@
   --color-warning: #F5B544;
   --color-paper: #FFFFFF;             // printed paper (PDF pages, print preview)
   --stamp-ink-rgb: 184 28 28;         // purpose-stamp red ink ON PAPER: same in every theme (matches the server's PDF stamp)
+  --paper-line-rgb: 140 140 140;      // grey cut lines ON PAPER (ID-card sheet; server: grey 0.55)
+  --paper-ink-rgb: 115 115 115;       // grey labels ON PAPER (ID-card sheet; server: grey 0.45)
   --color-pro: #F5B544;
   --color-pro-light: #FCD34D;
   --color-surface: #151C47;
