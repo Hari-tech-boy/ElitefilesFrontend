@@ -28,6 +28,10 @@ export const backTurn = signal<QuarterTurn>(0);
 // "Invalid expiry for the FREE plan. Allowed minutes: 5, 10"
 export const uploadError = signal<string>('');
 
+// Print note for the shop: copies (1–10) + colour / black & white
+export const printCopies = signal<number>(1);
+export const printColour = signal<boolean>(false);
+
 /**
  * What: resets the upload form.
  * Why: the upload page calls this when it opens and when it closes. It must
@@ -47,6 +51,8 @@ export function resetUploadState(): void {
   backFile.set(null);
   frontTurn.set(0);
   backTurn.set(0);
+  printCopies.set(1);
+  printColour.set(false);
 }
 
 // ── Hand-off from upload to share-success (holds the real password) ────────

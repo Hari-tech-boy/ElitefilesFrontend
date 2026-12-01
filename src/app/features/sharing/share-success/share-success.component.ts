@@ -10,6 +10,7 @@ import { Shield3dComponent, ShieldState } from '../../../shared/components/shiel
 import { showToast } from '../../../shared/components/toast/toast.component';
 import { ShareStatus, ShareResult } from '../../../core/models/share.model';
 import { formatDurationText } from '../../../shared/utils/format-duration';
+import { PrintNote, printNoteSentence, printNoteText } from '../../../shared/utils/print-note';
 
 @Component({
   selector: 'app-share-success',
@@ -114,6 +115,8 @@ export class ShareSuccessComponent implements OnInit {
    */
   whatsappUrl = computed(() => {
     const lines = [`Here is my secure document: ${this.shareUrl()}`];
+    const note = this.printNote();
+    if (note) lines.push(printNoteSentence(note));
     const secs = this.timeRemaining();
     if (secs > 0) lines.push(`Valid for ${formatDurationText(secs)}`);
     lines.push('I will send the password separately.');
@@ -126,6 +129,10 @@ export class ShareSuccessComponent implements OnInit {
    * password never travel in the same message. Empty when we no longer know
    * the password (after a reload); the button is hidden then.
    */
+  /** The print note chosen on the upload page (only right after the upload). */
+  printNote = computed<PrintNote | null>(() => this.result()?.printNote ?? null);
+  readonly noteText = printNoteText;
+
   whatsappPasswordUrl = computed(() => {
     const pw = this.password();
     if (!pw) return '';

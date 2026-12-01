@@ -332,3 +332,25 @@
     box-shadow: var(--shadow-glow-accent);
   }
 }
+
+// ── Print note: copies stepper + colour chips ──
+.print { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--fg-rgb) / 0.04);
+
+  &__btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--color-accent-bright);
+    &:disabled { color: var(--color-text-muted); opacity: 0.5; }
+    &:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+  }
+  &__value { min-width: 84px; text-align: center; font-size: 0.92rem; color: var(--color-text-secondary); strong { color: var(--color-text-primary); font-size: 1.05rem; } }
+}

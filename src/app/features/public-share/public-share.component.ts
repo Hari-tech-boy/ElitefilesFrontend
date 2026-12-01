@@ -12,6 +12,7 @@ import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.c
 import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../shared/utils/pdfjs-loader';
+import { PrintNote, printNoteText, readPrintNote } from '../../shared/utils/print-note';
 
 // pdf.js is loaded on demand by the shared loader (shared/utils/pdfjs-loader.ts)
 
@@ -184,6 +185,18 @@ const PRINT_MAX_PIXELS = 25_000_000;
             <span>{{ preparingPrint() ? 'Preparing…' : 'Print' }}</span>
           </button>
         </header>
+
+        <!-- The owner's print note: "Print 2 copies · Colour" (read from
+             inside the encrypted file; never printed on the paper) -->
+        @if (printNote(); as n) {
+          <div class="print-note" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+            <div>
+              <strong>{{ noteText(n) }}</strong>
+              <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
+            </div>
+          </div>
+        }
 
         <!-- PDF pages rendered here (right-click blocked, no download) -->
         @defer (on immediate) {
@@ -442,8 +455,29 @@ const PRINT_MAX_PIXELS = 25_000_000;
        would cut off the bottom 18 mm of every A4 page */
     @page { size: A4 portrait; margin: 0; }
     @page landscape-sheet { size: A4 landscape; margin: 0; }
+    .print-note {
+      position: sticky;
+      top: 72px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 12px auto 0;
+      width: min(100% - 24px, 760px);
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgb(var(--success-rgb) / 0.45);
+      background: rgb(var(--success-rgb) / 0.14);
+      color: var(--color-text-primary);
+    }
+    .print-note svg { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--color-success-bright); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .print-note div { display: flex; flex-direction: column; gap: 2px; }
+    .print-note strong { font-size: 1.15rem; font-weight: 800; }
+    .print-note span { font-size: 0.8rem; color: var(--color-text-secondary); }
+
     @media print {
       .topbar,
+      .print-note,
       .site-footer,
       .page-no { display: none !important; }
       :host { min-height: 0; background: var(--color-paper); }
@@ -481,6 +515,9 @@ export class PublicShareComponent implements OnInit {
   // null when the server did not say (older server, or lockout not set up)
   attemptsLeft = signal<number | null>(null);
   pdfPages = signal<number[]>([]);
+  // The owner's "Print 2 copies · Colour" note (null for older files)
+  printNote = signal<PrintNote | null>(null);
+  readonly noteText = printNoteText;
   // Each page's physical size in mm (from the PDF, 1 pt = 1/72 inch)
   private pageSizesMm = signal<Record<number, { w: number; h: number }>>({});
   // Print button: true while pages are rendered at print resolution
@@ -678,6 +715,10 @@ export class PublicShareComponent implements OnInit {
       if (this.torndown) return; // teardown() already destroyed the task
       this.pdfDoc = pdf;
       const numPages = pdf.numPages;
+      // The print note lives in the file's (encrypted) document information
+      pdf.getMetadata()
+        .then(m => { if (!this.torndown) this.printNote.set(readPrintNote(m.info)); })
+        .catch(() => {});
 
       this.pdfPages.set(Array.from({ length: numPages }, (_, i) => i + 1));
 

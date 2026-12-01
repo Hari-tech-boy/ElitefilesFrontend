@@ -19,6 +19,7 @@ export interface ShareResult {
   passwordHint: string;
   password?: string;
   expiresAt: string;
+  printNote?: { copies: number; colour: boolean }; // what the shop will see
 }
 
 export interface ShareStatus {

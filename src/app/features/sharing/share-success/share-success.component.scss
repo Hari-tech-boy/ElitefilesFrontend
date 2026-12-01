@@ -282,3 +282,15 @@
 /* Locked-link warning (above the password card) */
 .lock-alert { line-height: 1.5; }
 .lock-alert strong { display: block; margin-bottom: 2px; }
+
+// Print note line under the share link
+.print-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  strong { color: var(--color-text-primary); }
+  .ico { width: 18px; height: 18px; flex: none; color: var(--color-success-bright); }
+}

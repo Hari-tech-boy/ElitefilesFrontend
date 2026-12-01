@@ -25,6 +25,7 @@ export class UploadService {
    * `purpose` (optional) is the stamp text; the server checks it again.
    * `idCard` (optional): "Aadhaar on one page" — `file` is the card's FRONT
    * photo, `idCard.back` the BACK, plus each side's quarter turn.
+   * `printNote` (optional): copies + colour for the print shop.
    */
   uploadFile(
     file: File,
@@ -32,7 +33,8 @@ export class UploadService {
     expiry: number,
     onUsageChanged?: () => void,
     purpose = '',
-    idCard?: { back: File; frontTurn: number; backTurn: number }
+    idCard?: { back: File; frontTurn: number; backTurn: number },
+    printNote?: { copies: number; colour: boolean }
   ): void {
     uploadStage.set('UPLOADING');
     uploadProgress.set(0);
@@ -46,6 +48,10 @@ export class UploadService {
     }
     if (purpose) {
       formData.append('purpose', purpose);
+    }
+    if (printNote) {
+      formData.append('copies', String(printNote.copies));
+      formData.append('colour', printNote.colour ? 'colour' : 'bw');
     }
     if (idCard) {
       formData.append('layout', 'id-card');

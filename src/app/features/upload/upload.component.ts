@@ -4,7 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { UploadService } from '../../core/services/upload.service';
 import { ShareService } from '../../core/services/share.service';
 import { authUser } from '../../state/auth/auth.state';
-import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout } from '../../state/upload/upload.state';
+import { uploadStage, uploadProgress, selectedFile, uploadPassword, expiryMinutes, uploadError, resetUploadState, purposeOn, purposeText, uploadLayout, backFile, frontTurn, backTurn, UploadLayout, printCopies, printColour } from '../../state/upload/upload.state';
+import { MAX_COPIES, printNoteText } from '../../shared/utils/print-note';
 import { IdCardSheetComponent } from './components/id-card-sheet/id-card-sheet.component';
 import { ScanEditorComponent } from '../../shared/scan/scan-editor.component';
 import { ScanChoice } from '../../shared/scan/scan-image';
@@ -160,6 +161,17 @@ export class UploadComponent implements OnInit {
     this.lastScan.set(null);
   }
 
+  // ── Print note for the shop: copies + colour ──
+  copies = printCopies;
+  colour = printColour;
+  readonly maxCopies = MAX_COPIES;
+  printNoteLabel = computed(() => printNoteText({ copies: this.copies(), colour: this.colour() }));
+
+  /** − / + on the copies stepper (stays within 1..10). */
+  changeCopies(step: number): void {
+    printCopies.set(Math.min(MAX_COPIES, Math.max(1, this.copies() + step)));
+  }
+
   // ── Scanner (Document mode): camera photo / "Crop & enhance" ──
   /** The photo open in the scan editor, and the earlier choice when reopened. */
   scanning = signal<{ file: File; initial: ScanChoice | null } | null>(null);
@@ -311,7 +323,7 @@ export class UploadComponent implements OnInit {
       : undefined;
     this.uploadService.uploadFile(f, password, this.expiry(), () => {
       this.shareService.getDailyUsage().catch(() => {});
-    }, purpose, idCard);
+    }, purpose, idCard, { copies: this.copies(), colour: this.colour() });
   }
 
   goToDashboard(): void {

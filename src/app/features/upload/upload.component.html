@@ -165,8 +165,30 @@
         <p class="opt__note" aria-live="polite">The file is deleted from our server {{ expiryText() }} after you share it.</p>
       </section>
 
+      <!-- Print note: "Print 2 copies · Colour", shown to the shop next to Print -->
+      <section class="card opt opt--wide rise" style="--i: 6" aria-labelledby="print-title">
+        <div class="opt__head">
+          <span class="opt__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="7" rx="1" /></svg>
+          </span>
+          <h2 id="print-title" class="opt__title">Tell the shop how to print</h2>
+        </div>
+        <div class="print">
+          <div class="stepper" role="group" aria-label="Number of copies">
+            <button type="button" class="stepper__btn" (click)="changeCopies(-1)" [disabled]="copies() <= 1" aria-label="One copy less">−</button>
+            <span class="stepper__value" aria-live="polite"><strong>{{ copies() }}</strong> {{ copies() === 1 ? 'copy' : 'copies' }}</span>
+            <button type="button" class="stepper__btn" (click)="changeCopies(1)" [disabled]="copies() >= maxCopies" aria-label="One copy more">+</button>
+          </div>
+          <div class="chips" role="radiogroup" aria-label="Colour">
+            <button type="button" class="chip" role="radio" [class.chip--on]="!colour()" [attr.aria-checked]="!colour()" (click)="colour.set(false)">Black &amp; white</button>
+            <button type="button" class="chip" role="radio" [class.chip--on]="colour()" [attr.aria-checked]="colour()" (click)="colour.set(true)">Colour</button>
+          </div>
+        </div>
+        <p class="opt__note">The shop sees <strong>{{ printNoteLabel() }}</strong> next to its Print button. It is not printed on the paper.</p>
+      </section>
+
       <!-- Purpose stamp: "Only for SIM card · 28 Nov 2026" across every page -->
-      <section class="card opt opt--wide rise" style="--i: 6" aria-labelledby="stamp-title">
+      <section class="card opt opt--wide rise" style="--i: 7" aria-labelledby="stamp-title">
         <div class="opt__head">
           <span class="opt__icon opt__icon--stamp" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6h3a2 2 0 0 1 2 2v3H5v-3a2 2 0 0 1 2-2h3z" /><path d="M5 19h14" /></svg>
