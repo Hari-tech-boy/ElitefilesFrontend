@@ -11,6 +11,9 @@ export interface Share {
   viewCount: number;
   createdAt: string;
   deletedAt?: string;
+  // Copies the shop may print / has printed (null = not known, older server)
+  printLimit?: number | null;
+  printCount?: number | null;
 }
 
 export interface ShareResult {
@@ -36,6 +39,9 @@ export interface ShareStatus {
   // Locked after too many wrong passwords (missing on an older server)
   isLocked?: boolean;
   failedAttempts?: number;
+  // Copies the shop may print / has printed (null = not known, older server)
+  printLimit?: number | null;
+  printCount?: number | null;
 }
 
 export interface DailyUsage {

@@ -98,6 +98,8 @@ export class DashboardComponent implements OnInit {
       if (this.isPro()) this.shareService.getShareHistory().catch(() => {});
     };
     const offOpened = this.socketService.onFileOpened(refresh);
+    // "1 of 2 printed" changes the moment the shop presses Print
+    const offPrinted = this.socketService.onFilePrinted(refresh);
     const offEnded = this.socketService.onShareEnded(refresh);
     // Someone typed too many wrong passwords on one of Priya's links: tell her
     // which file, so she can delete that link and send a new one.
@@ -113,6 +115,7 @@ export class DashboardComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       clearInterval(tick);
       offOpened();
+      offPrinted();
       offEnded();
       offLocked();
       this.socketService.disconnectOwner();
@@ -190,6 +193,15 @@ export class DashboardComponent implements OnInit {
   viewsLabel(count: number): string {
     const n = count || 0;
     return `${n} ${n === 1 ? 'view' : 'views'}`;
+  }
+
+  /**
+   * What: "1 of 2 printed" for a share (print limit), or '' when the server
+   * did not send the numbers (older server, or an old share after a restart).
+   */
+  printsLabel(share: { printLimit?: number | null; printCount?: number | null }): string {
+    if (share.printLimit == null) return '';
+    return `${share.printCount ?? 0} of ${share.printLimit} printed`;
   }
 
   // Short file-type tag shown on the file icon: "PDF", "JPG", "PNG"…

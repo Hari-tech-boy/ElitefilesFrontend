@@ -27,7 +27,7 @@ export function isShareToken(token: string | null | undefined): token is string 
  * Why: encodeURIComponent keeps the token inside its own path segment, even if
  * a caller forgot to check it with isShareToken() first.
  */
-export function shareApiUrl(token: string, action: 'open' | 'status' | 'revoke'): string {
+export function shareApiUrl(token: string, action: 'open' | 'printed' | 'status' | 'revoke'): string {
   return `${environment.apiUrl}/share/${encodeURIComponent(token)}/${action}`;
 }
 

@@ -11,11 +11,19 @@ import type { Socket } from 'socket.io-client';
 import { environment } from '../../../environments/environment';
 import { accessToken } from '../../state/auth/auth.state';
 
-export type ShareEndReason = 'EXPIRED' | 'REVOKED';
+// PRINTED = the print shop used every copy the owner allowed (print limit)
+export type ShareEndReason = 'EXPIRED' | 'REVOKED' | 'PRINTED';
+
+/** What: turns any reason the server sent into one we know (unknown = EXPIRED). */
+export function toEndReason(reason: unknown): ShareEndReason {
+  return reason === 'REVOKED' || reason === 'PRINTED' ? reason : 'EXPIRED';
+}
 
 export interface FileOpenedEvent { token: string; viewCount: number; openedAt: string; }
 export interface ShareEndedEvent { token: string; reason: ShareEndReason; }
 // A link was locked after too many wrong passwords (someone kept guessing)
+/** One copy printed by the shop: "Printed 1 of 2" (copiesLeft 0 = the last one). */
+export interface FilePrintedEvent { token: string; printCount: number; printLimit: number; copiesLeft: number; printedAt: string; }
 export interface ShareLockedEvent { token: string; failedAttempts: number; lockedAt: string | null; }
 
 /**
@@ -37,8 +45,8 @@ function userIdFromToken(token: string | null): number | null {
   }
 }
 
-type OwnerEvent = 'FILE_OPENED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'SHARE_LOCKED' | 'RECONNECTED';
-const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'SHARE_LOCKED'];
+type OwnerEvent = 'FILE_OPENED' | 'FILE_PRINTED' | 'FILE_DELETED' | 'SHARE_REVOKED' | 'SHARE_LOCKED' | 'RECONNECTED';
+const OWNER_SERVER_EVENTS: OwnerEvent[] = ['FILE_OPENED', 'FILE_PRINTED', 'FILE_DELETED', 'SHARE_REVOKED', 'SHARE_LOCKED'];
 const MAX_AUTH_RETRIES = 3;
 
 /**
@@ -79,7 +87,8 @@ export class SocketService {
   // before the socket exists.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private ownerHandlers = new Map<OwnerEvent, Set<(data: any) => void>>(
-    (['FILE_OPENED', 'FILE_DELETED', 'SHARE_REVOKED', 'SHARE_LOCKED', 'RECONNECTED'] as OwnerEvent[]).map(e => [e, new Set()])
+    // Built from OWNER_SERVER_EVENTS, so a new server event cannot be forgotten here
+    ([...OWNER_SERVER_EVENTS, 'RECONNECTED'] as OwnerEvent[]).map(e => [e, new Set()])
   );
 
   /**
@@ -126,7 +135,7 @@ export class SocketService {
 
     this.viewerSocket.on('COUNTDOWN_EXPIRED', (data?: { reason?: ShareEndReason }) => {
       if (this.fileExpired()) return; // already handled (events can arrive twice)
-      this.endReason.set(data?.reason === 'REVOKED' ? 'REVOKED' : 'EXPIRED');
+      this.endReason.set(toEndReason(data?.reason));
       this.fileExpired.set(true);
       this.timeRemaining.set(0);
       this.expiredCallbacks.forEach(cb => cb());
@@ -204,6 +213,11 @@ export class SocketService {
     return this.addOwnerHandler('FILE_OPENED', callback);
   }
 
+  /** What: runs each time the print shop prints one copy of an owner's share. */
+  onFilePrinted(callback: (data: FilePrintedEvent) => void) {
+    return this.addOwnerHandler('FILE_PRINTED', callback);
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onFileDeleted(callback: (data: any) => void) {
     return this.addOwnerHandler('FILE_DELETED', callback);
@@ -224,13 +238,13 @@ export class SocketService {
   }
 
   /**
-   * What: one callback for "this share is over", whether it expired or the
-   * owner revoked it (FILE_DELETED carries the reason; SHARE_REVOKED is sent
+   * What: one callback for "this share is over", whether it expired, the
+   * shop printed every copy, or the owner revoked it (FILE_DELETED carries the reason; SHARE_REVOKED is sent
    * by the revoke endpoint too). The callback may run twice for a revoke.
    */
   onShareEnded(callback: (data: ShareEndedEvent) => void) {
     const offDeleted = this.addOwnerHandler('FILE_DELETED', (d: { token: string; reason?: ShareEndReason }) =>
-      callback({ token: d.token, reason: d.reason === 'REVOKED' ? 'REVOKED' : 'EXPIRED' }));
+      callback({ token: d.token, reason: toEndReason(d.reason) }));
     const offRevoked = this.addOwnerHandler('SHARE_REVOKED', (d: { token: string }) =>
       callback({ token: d.token, reason: 'REVOKED' }));
     return () => { offDeleted(); offRevoked(); };

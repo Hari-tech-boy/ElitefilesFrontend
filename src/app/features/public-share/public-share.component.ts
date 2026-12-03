@@ -5,7 +5,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
-import { SocketService } from '../../core/services/socket.service';
+import { SocketService, ShareEndReason } from '../../core/services/socket.service';
 import { isShareToken, shareApiUrl } from '../../core/services/share.service';
 import { formatClock } from '../../shared/utils/format-duration';
 import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
@@ -29,6 +29,22 @@ async function readAttemptsLeft(response: Response): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * What: reads a small whole number from a response header (X-Print-Limit /
+ * X-Print-Count), or null when it is missing (older server) or not sensible.
+ */
+function readCountHeader(response: Response, name: string): number | null {
+  const raw = response.headers.get(name);
+  if (raw === null || raw.trim() === '') return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+}
+
+/** What: "1 copy" / "3 copies". */
+function copiesLabel(n: number): string {
+  return n === 1 ? '1 copy' : `${n} copies`;
 }
 
 type ViewState =
@@ -178,25 +194,39 @@ const PRINT_MAX_PIXELS = 25_000_000;
             <span class="ring-wait skeleton" aria-hidden="true"></span>
           }
 
+          <!-- Each press = one copy, counted by the server BEFORE the print
+               window opens; disabled when no copies are left -->
           <button type="button" class="print-btn" (click)="printDoc()"
-                  [disabled]="preparingPrint()"
-                  [attr.aria-label]="preparingPrint() ? 'Preparing pages for printing' : 'Print document'">
+                  [disabled]="preparingPrint() || pdfPages().length === 0 || copiesLeft() === 0"
+                  [attr.aria-label]="printButtonAria()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
-            <span>{{ preparingPrint() ? 'Preparing…' : 'Print' }}</span>
+            <span>{{ printButtonText() }}</span>
           </button>
         </header>
 
-        <!-- The owner's print note: "Print 2 copies · Colour" (read from
-             inside the encrypted file; never printed on the paper) -->
-        @if (printNote(); as n) {
+        <!-- The owner's print note ("Print 2 copies · Colour", read from
+             inside the encrypted file; never printed on the paper) and the
+             copy rules of the print limit (copies counted by the server) -->
+        @if (printNote() || printLimit() !== null) {
           <div class="print-note" role="note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
             <div>
-              <strong>{{ noteText(n) }}</strong>
-              <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
+              <strong>{{ noteHeadline() }}</strong>
+              @if (printLimit() !== null) {
+                <span>Press Print once for each copy. Keep <b>Copies at 1</b>, paper A4, scale 100%{{ printNote()?.colour === false ? ', black & white' : printNote()?.colour ? ', colour' : '' }}.</span>
+                <span>{{ printCount() }} of {{ printLimit() }} printed. A press counts even if you cancel the print window.</span>
+              } @else if (printNote(); as n) {
+                <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
+              }
             </div>
           </div>
         }
+        @if (printMsg()) {
+          <p class="print-msg" role="alert">{{ printMsg() }}</p>
+        }
+        <!-- What the paper shows if someone prints with the browser menu
+             instead of the Print button (Ctrl+P itself is blocked) -->
+        <p class="print-blocked">Please use the Print button on the EliteFiles page.</p>
 
         <!-- PDF pages rendered here (right-click blocked, no download) -->
         @defer (on immediate) {
@@ -238,9 +268,12 @@ const PRINT_MAX_PIXELS = 25_000_000;
       <section class="screen end">
         <div class="pop"><app-shield-3d [size]="120" state="ended" /></div>
         <div class="end__text rise" style="--i: 1" role="status">
-          @if (socketService.endReason() === 'REVOKED') {
+          @if (endReason() === 'REVOKED') {
             <h1>The sender has deleted this file</h1>
             <p>The owner removed this document before the timer ended. It can no longer be accessed.</p>
+          } @else if (endReason() === 'PRINTED') {
+            <h1>All copies printed</h1>
+            <p>Every copy the sender allowed has been printed, so the document was deleted. The sender has been told.</p>
           } @else {
             <h1>File Permanently Deleted</h1>
             <p>This document has been securely deleted and can no longer be accessed.</p>
@@ -277,6 +310,7 @@ const PRINT_MAX_PIXELS = 25_000_000;
       Protected by EliteFiles
     </footer>
   `,
+  host: { '(window:keydown)': 'blockPrintKey($event)' },
   styles: [`
     /* Page shell: full height column, footer pinned at the bottom */
     :host {
@@ -474,25 +508,33 @@ const PRINT_MAX_PIXELS = 25_000_000;
     .print-note div { display: flex; flex-direction: column; gap: 2px; }
     .print-note strong { font-size: 1.15rem; font-weight: 800; }
     .print-note span { font-size: 0.8rem; color: var(--color-text-secondary); }
+    .print-note b { color: var(--color-text-primary); }
+    .print-msg {
+      margin: 8px auto 0;
+      width: min(100% - 24px, 760px);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgb(var(--danger-rgb) / 0.45);
+      background: rgb(var(--danger-rgb) / 0.14);
+      font-size: 0.85rem;
+    }
+    .print-blocked { display: none; }
 
     @media print {
       .topbar,
       .print-note,
+      .print-msg,
       .site-footer,
       .page-no { display: none !important; }
       :host { min-height: 0; background: var(--color-paper); }
       .pdf-scroll-area { background: var(--color-paper); padding: 0; gap: 0; }
-      /* Ctrl+P fallback: the screen pages, each at its physical width */
-      .paper {
-        width: var(--page-w, 100%);
-        max-width: 100%;
-        box-shadow: none; border-radius: 0; animation: none;
-        break-inside: avoid; break-after: page;
+      /* Only the Print button prints the document (it counts the copy).
+         The browser menu's Print gets a page with a short note instead. */
+      .pdf-scroll-area { display: none !important; }
+      :host(:not(.has-print-pages)) .print-blocked {
+        display: block; padding: 20mm; font-size: 14pt; color: rgb(var(--paper-ink-rgb));
       }
-      .paper--landscape { page: landscape-sheet; }
-      /* Print button: the print-resolution copies replace the screen pages */
       .print-pages { display: block; }
-      :host(.has-print-pages) .pdf-scroll-area { display: none !important; }
       .print-pages img { display: block; max-width: 100%; height: auto; margin: 0; break-after: page; }
       .print-pages img.print-land { page: landscape-sheet; }
     }
@@ -524,6 +566,24 @@ export class PublicShareComponent implements OnInit {
   preparingPrint = signal(false);
   // Print-resolution page images, alive only while the print dialog is open
   printImages = signal<PrintImage[]>([]);
+  // Print limit from the open answer (X-Print-Limit / X-Print-Count headers):
+  // copies the sender allowed and copies already printed. null = older server
+  printLimit = signal<number | null>(null);
+  printCount = signal(0);
+  copiesLeft = computed(() => {
+    const limit = this.printLimit();
+    return limit === null ? null : Math.max(0, limit - this.printCount());
+  });
+  // Short message under the bar: Ctrl+P blocked, no copies left, network…
+  printMsg = signal('');
+  // Why the share ended: the socket's reason, or PRINTED when this page
+  // printed the last copy (also works when the socket is blocked)
+  private localEnd = signal<ShareEndReason | null>(null);
+  endReason = computed(() => this.localEnd() ?? this.socketService.endReason());
+  // true from a counted press until the print window closes: an end of the
+  // share in that time waits, so the last copy still prints
+  private printWindowOpen = false;
+  private teardownWaiting = false;
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
   // UI only: show the typed password as plain text (eye button)
@@ -666,6 +726,10 @@ export class PublicShareComponent implements OnInit {
       // timer so the page wipes itself even if the socket never connects.
       this.startExpiryTimer(response.headers.get('X-Expires-In'));
 
+      // Copies allowed / already printed (print limit); missing = older server
+      this.printLimit.set(readCountHeader(response, 'X-Print-Limit'));
+      this.printCount.set(readCountHeader(response, 'X-Print-Count') ?? 0);
+
       // Convert to ArrayBuffer
       const buf = await response.arrayBuffer();
       if (this.torndown) return; // share ended while the file was downloading
@@ -783,6 +847,13 @@ export class PublicShareComponent implements OnInit {
    * destroy. Safe to call more than once.
    */
   private teardown(showEnded = true) {
+    // The share ended while the print window is open (usually: the last copy
+    // was just counted). Wipe after the window closes, so the copy prints.
+    // Leaving the page (showEnded false) never waits.
+    if (showEnded && this.printWindowOpen && !this.torndown) {
+      this.teardownWaiting = true;
+      return;
+    }
     if (!this.torndown) {
       this.torndown = true;
       if (this.expiryTimer) clearTimeout(this.expiryTimer);
@@ -822,38 +893,93 @@ export class PublicShareComponent implements OnInit {
     return !!s && s.w > s.h;
   }
 
+  /** Text on the Print button: "Print", "Print (2 left)", "Printed". */
+  printButtonText(): string {
+    if (this.preparingPrint()) return 'Preparing…';
+    const left = this.copiesLeft();
+    if (left === 0) return 'Printed';
+    if (left === null || this.printLimit() === 1) return 'Print';
+    return `Print (${left} left)`;
+  }
+
+  printButtonAria(): string {
+    if (this.preparingPrint()) return 'Preparing pages for printing';
+    const left = this.copiesLeft();
+    if (left === 0) return 'All allowed copies are printed';
+    return left === null ? 'Print document' : `Print one copy, ${copiesLabel(left)} left`;
+  }
+
+  /** Big line of the note: the owner's note, or "Print 2 copies". */
+  noteHeadline(): string {
+    const n = this.printNote();
+    if (n) return this.noteText(n);
+    return `Print ${copiesLabel(this.printLimit() ?? 1)}`;
+  }
+
   /**
-   * What: the Print button. Renders every page again at print resolution
-   * (300 dpi; the screen copy is only ~108 dpi, which made prints soft),
-   * then opens the browser's print dialog. Each page prints at its real
-   * physical size (A4 = 210 mm, an Aadhaar card = 85.6 mm).
-   * The print images exist only while the dialog is open: they are freed
-   * on "afterprint" (and by teardown() if the share ends meanwhile).
+   * What: Ctrl+P / Cmd+P on this page. Blocked: only the Print button prints,
+   * because only the button counts the copy. (The browser menu's Print still
+   * opens, but its paper only says "use the Print button", see @media print.)
+   */
+  blockPrintKey(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      if (this.viewState() === 'VIEWER') {
+        this.printMsg.set('Please use the Print button at the top. It counts the copies the sender allowed.');
+      }
+    }
+  }
+
+  /**
+   * What: the Print button.
+   *   1. renders every page again at print resolution (300 dpi; the screen
+   *      copy is only ~108 dpi) — nothing is counted if this fails
+   *   2. asks the server for one copy (POST /share/:token/printed, with the
+   *      password): 200 = counted, 409 = no copies left, 410 = ended
+   *   3. only then opens the print window
+   * Each page prints at its real size (A4 = 210 mm, a card = 85.6 mm).
+   * The print images live only while the window is open ("afterprint").
+   * After the last copy the server ends the share; this page shows "All
+   * copies printed" once the print window closes.
    */
   async printDoc() {
     const doc = this.pdfDoc;
-    if (!doc) { window.print(); return; }
-    if (this.preparingPrint()) return;
+    if (!doc || this.preparingPrint() || this.copiesLeft() === 0) return;
     this.preparingPrint.set(true);
+    this.printMsg.set('');
     this.clearPrintImages();
     const images: PrintImage[] = [];
     let handedOver = false;
     try {
-      for (let i = 1; i <= doc.numPages; i++) {
-        if (this.torndown) return;
-        const page = await doc.getPage(i);
-        const base = page.getViewport({ scale: 1 });
-        const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
-        const viewport = page.getViewport({ scale: dpi / 72 });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
-        const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
-        canvas.width = 0; canvas.height = 0; // free the pixels at once
-        if (!blob || this.torndown) return;
-        images.push({ url: URL.createObjectURL(blob), widthMm: (base.width * 25.4) / 72, landscape: base.width > base.height });
+      // ── 1. Pages at print resolution ──────────────────────────────────────
+      try {
+        for (let i = 1; i <= doc.numPages; i++) {
+          if (this.torndown) return;
+          const page = await doc.getPage(i);
+          const base = page.getViewport({ scale: 1 });
+          const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
+          const viewport = page.getViewport({ scale: dpi / 72 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
+          const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+          canvas.width = 0; canvas.height = 0; // free the pixels at once
+          if (!blob || this.torndown) return;
+          images.push({ url: URL.createObjectURL(blob), widthMm: (base.width * 25.4) / 72, landscape: base.width > base.height });
+        }
+      } catch (err) {
+        if (!this.torndown) {
+          console.error('Print preparation failed:', err);
+          this.printMsg.set('Could not prepare the pages for printing. Please press Print again.');
+        }
+        return;
       }
+
+      // ── 2. Count the copy on the server ───────────────────────────────────
+      if (!(await this.claimCopy()) || this.torndown) return;
+
+      // ── 3. Open the print window ──────────────────────────────────────────
       this.printImages.set(images);
       handedOver = true;
       this.host.nativeElement.classList.add('has-print-pages');
@@ -861,19 +987,81 @@ export class PublicShareComponent implements OnInit {
       await new Promise(r => setTimeout(r, 0));
       await Promise.all(Array.from(this.host.nativeElement.querySelectorAll<HTMLImageElement>('.print-pages img'))
         .map(img => img.decode().catch(() => {})));
-      if (this.torndown) return;
-      window.addEventListener('afterprint', () => this.clearPrintImages(), { once: true });
+      this.printWindowOpen = true;
+      window.addEventListener('afterprint', () => this.afterPrintWindow(), { once: true });
       window.print();
-    } catch (err) {
-      if (!this.torndown) {
-        console.error('Print preparation failed, printing the screen pages:', err);
-        this.clearPrintImages();
-        window.print();
-      }
     } finally {
-      // Images that never reached printImages (share ended mid-way) are freed here
+      // Images that never reached printImages (share ended, not counted) are freed here
       if (!handedOver) images.forEach(i => URL.revokeObjectURL(i.url));
       this.preparingPrint.set(false);
+    }
+  }
+
+  /**
+   * What: asks the server for one copy (POST /share/:token/printed).
+   * @returns true when the copy was counted and the print window may open.
+   * Every other answer explains itself on the page, and nothing is printed.
+   */
+  private async claimCopy(): Promise<boolean> {
+    let response: Response;
+    try {
+      response = await fetch(shareApiUrl(this.token, 'printed'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: this.openedWith }),
+      });
+    } catch {
+      this.printMsg.set('No connection to EliteFiles. Check the internet and press Print again.');
+      return false;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body: any = await response.json().catch(() => null);
+
+    if (response.ok) {
+      const d = body?.data;
+      if (Number.isInteger(d?.printLimit)) this.printLimit.set(d.printLimit);
+      if (Number.isInteger(d?.printCount)) this.printCount.set(d.printCount);
+      return true;
+    }
+    if (response.status === 409) {
+      // Every copy is already printed (e.g. on another PC)
+      if (Number.isInteger(body?.printLimit)) this.printLimit.set(body.printLimit);
+      this.printCount.set(this.printLimit() ?? this.printCount());
+      this.printMsg.set('All copies the sender allowed are already printed.');
+      return false;
+    }
+    if (response.status === 410 || response.status === 404) {
+      this.teardown();
+      return false;
+    }
+    if (response.status === 423) {
+      this.teardown(false);
+      this.viewState.set('LOCKED');
+      return false;
+    }
+    if (response.status === 429) {
+      this.printMsg.set('Too many tries. Please wait a few minutes and press Print again.');
+      return false;
+    }
+    this.printMsg.set('Could not print right now. Please press Print again.');
+    return false;
+  }
+
+  /**
+   * What: the print window closed (printed OR cancelled — a page cannot tell).
+   * Frees the print images; after the last copy, or if the share ended while
+   * the window was open, wipes the document and shows the end screen.
+   */
+  private afterPrintWindow() {
+    this.printWindowOpen = false;
+    this.clearPrintImages();
+    if (this.copiesLeft() === 0) {
+      this.localEnd.set('PRINTED');
+      this.teardownWaiting = true;
+    }
+    if (this.teardownWaiting) {
+      this.teardownWaiting = false;
+      this.teardown();
     }
   }
 

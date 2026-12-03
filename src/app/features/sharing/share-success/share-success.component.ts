@@ -86,6 +86,21 @@ export class ShareSuccessComponent implements OnInit {
     return n === 1 ? '1 view' : `${n} views`;
   });
 
+  // ── Print limit: "Printed 1 of 2" ──────────────────────────────────────────
+  // The live FILE_PRINTED event wins; else GET /status; right after the upload
+  // the limit is the copies Priya picked. null limit = not known (older server).
+  private printsLive = signal<{ count: number; limit: number } | null>(null);
+  printLimit = computed<number | null>(() =>
+    this.printsLive()?.limit ?? this.status()?.printLimit ?? this.result()?.printNote?.copies ?? null);
+  printCount = computed(() => this.printsLive()?.count ?? this.status()?.printCount ?? 0);
+  printLabel = computed(() => {
+    const limit = this.printLimit();
+    const count = this.printCount();
+    if (limit === null) return count > 0 ? 'Printed' : 'Not printed yet';
+    if (count === 0) return this.ended() ? 'Not printed' : `Not printed yet · ${limit === 1 ? '1 copy' : limit + ' copies'} allowed`;
+    return `${count} of ${limit} printed`;
+  });
+
   constructor() {
     // Remember the biggest timeRemaining() value (see maxSeenSeconds above)
     effect(() => {
@@ -178,6 +193,11 @@ export class ShareSuccessComponent implements OnInit {
     const offEnded = this.socketService.onShareEnded(e => {
       if (e.token === tk) this.ended.set(e.reason);
     });
+    // "Printed 1 of 2" the moment the shop presses Print
+    const offPrinted = this.socketService.onFilePrinted(e => {
+      if (e.token !== tk) return;
+      this.printsLive.set({ count: e.printCount, limit: e.printLimit });
+    });
     const offLocked = this.socketService.onShareLocked(e => {
       if (e.token !== tk) return;
       this.lockedLive.set(true);
@@ -193,6 +213,7 @@ export class ShareSuccessComponent implements OnInit {
       clearInterval(clock);
       if (finalCheck) clearTimeout(finalCheck);
       offOpened();
+      offPrinted();
       offEnded();
       offLocked();
       offReconnect();
