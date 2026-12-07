@@ -46,7 +46,7 @@ export class DashboardComponent implements OnInit {
   usage = dailyUsage;
   unread = unreadCount;
 
-  isPro = computed(() => this.user()?.Userplan?.toUpperCase() === 'PRO');
+  isPro = computed(() => this.user()?.userplan?.toUpperCase() === 'PRO');
   revokingToken = signal<string | null>(null);
 
   // ── UI-only state ─────────────────────────────────────────────────────────

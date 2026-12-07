@@ -15,7 +15,8 @@ const _authUser = signal<User | null>(null);
 export const accessToken = _accessToken.asReadonly();
 export const authUser = _authUser.asReadonly();
 export const isAuthenticated = computed(() => _accessToken() !== null);
-export const isProUser = computed(() => authUser()?.Userplan === 'PRO');
+// One place that says 'is this user Pro?' (toUser() upper-cases the plan).
+export const isProUser = computed(() => authUser()?.userplan === 'PRO');
 
 // ── Setters ──────────────────────────────────────────────────────────────────
 export function setAuth(token: string, user: User): void {

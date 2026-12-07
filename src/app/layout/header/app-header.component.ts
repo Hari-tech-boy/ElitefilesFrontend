@@ -348,7 +348,7 @@ export class AppHeaderComponent {
     if (focusWasInside) this.host.nativeElement.querySelector<HTMLButtonElement>('.avatar')?.focus();
   }
 
-  isPro = computed(() => authUser()?.Userplan?.toUpperCase() === 'PRO');
+  isPro = computed(() => authUser()?.userplan?.toUpperCase() === 'PRO');
   email = computed(() => authUser()?.email ?? '');
   initial = computed(() => (authUser()?.name || authUser()?.email || '?').trim().charAt(0).toUpperCase());
 

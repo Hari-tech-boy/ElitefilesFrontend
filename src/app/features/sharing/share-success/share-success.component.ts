@@ -37,7 +37,7 @@ export class ShareSuccessComponent implements OnInit {
   revoking = signal(false);
   copied = signal<'password' | 'link' | null>(null);
 
-  isPro = computed(() => this.user()?.Userplan?.toUpperCase() === 'PRO');
+  isPro = computed(() => this.user()?.userplan?.toUpperCase() === 'PRO');
 
   // How the share ended: live event from /shares ('EXPIRED' | 'REVOKED'),
   // or 'GONE' when it had already ended before this page loaded (404).

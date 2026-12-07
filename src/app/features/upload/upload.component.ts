@@ -55,7 +55,7 @@ export class UploadComponent implements OnInit {
   // every page load), fall back to the login data until it arrives. The login
   // token can be stale right after upgrading or after Pro ends.
   isPro = computed(() => {
-    const plan = this.usage()?.userplan ?? this.user()?.Userplan;
+    const plan = this.usage()?.userplan ?? this.user()?.userplan;
     return plan?.toUpperCase() === 'PRO';
   });
 

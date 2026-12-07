@@ -31,8 +31,8 @@ export interface ShareLockedEvent { token: string; failedAttempts: number; locke
  * plain base64 JSON). Only used to know WHICH user the socket belongs to; the
  * server still verifies the token itself.
  * Why the token and not authUser(): the server puts the socket in the room of
- * the token's userId, so this is exactly the id that matters. (authUser() from
- * the login response has `id`, while the frontend User type says `userId`.)
+ * the token's userId, so this is exactly the id that matters (and it is known
+ * even before authUser() is filled).
  */
 function userIdFromToken(token: string | null): number | null {
   if (!token) return null;

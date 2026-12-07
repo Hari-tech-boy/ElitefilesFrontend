@@ -6,7 +6,7 @@ export interface User {
   email: string;
   name?: string;
   mobile?: string;
-  Userplan: string;    // 'FREE' | 'PRO' — matches JWT field name from backend
+  userplan: string;    // 'FREE' | 'PRO' — same name as the backend user + JWT
 }
 
 export interface LoginDto {
@@ -41,12 +41,23 @@ export interface RefreshResponse {
   };
 }
 
+/** The user object as an older backend sent it (before 7 Dec 2026). */
+type LegacyUser = Partial<User> & { id?: number; Userplan?: string };
+
 /**
  * What: turns the user object from the server into the app's `User`.
- * Why: the backend sends `id`, while this app's type (and code) uses
- *      `userId`. Every place that stores a user goes through here, so
- *      `authUser().userId` is always filled.
+ * Why: since 7 Dec the backend sends `userId` + `userplan` (same as this
+ *      type). Older builds sent `id` + `Userplan`; this still accepts those,
+ *      so a backend that has not restarted yet cannot log anyone out as FREE.
+ *      Every place that stores a user goes through here, and the plan is
+ *      upper-cased once so readers can compare with 'PRO' directly.
  */
-export function toUser(raw: User & { id?: number }): User {
-  return { ...raw, userId: raw.userId ?? (raw.id as number) };
+export function toUser(raw: LegacyUser): User {
+  return {
+    userId: (raw.userId ?? raw.id) as number,
+    email: raw.email ?? '',
+    name: raw.name ?? undefined,
+    mobile: raw.mobile ?? undefined,
+    userplan: (raw.userplan ?? raw.Userplan ?? 'FREE').toUpperCase(),
+  };
 }
