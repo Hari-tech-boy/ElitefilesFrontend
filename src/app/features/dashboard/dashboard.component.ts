@@ -10,7 +10,7 @@
 // The app header (layout/header) handles navigation and logout, so this page
 // no longer draws its own header.
 // ============================================================================
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit, DestroyRef } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { ShareService } from '../../core/services/share.service';
@@ -23,6 +23,7 @@ import { Share } from '../../core/models/share.model';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { CountdownRingComponent } from '../../shared/components/countdown-ring/countdown-ring.component';
 import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
+import { printIdFor } from '../../shared/utils/print-footer';
 import { showToast } from '../../shared/components/toast/toast.component';
 import { formatDurationText } from '../../shared/utils/format-duration';
 
@@ -48,6 +49,21 @@ export class DashboardComponent implements OnInit {
 
   isPro = computed(() => this.user()?.userplan?.toUpperCase() === 'PRO');
   revokingToken = signal<string | null>(null);
+
+  // Print ID per share token ("EF-7K2QXM"): the shop's papers carry it at the
+  // bottom with the copy number, so Priya can match a paper to a share.
+  // Worked out in the browser from the token (a hash, see print-footer.ts).
+  printIds = signal<Record<string, string>>({});
+  private printIdsEffect = effect(() => {
+    const known = this.printIds();
+    const missing = [...this.shares(), ...(this.history() ?? [])]
+      .map(s => s.token)
+      .filter((t, i, all) => !!t && !known[t] && all.indexOf(t) === i);
+    if (!missing.length) return;
+    Promise.all(missing.map(t => printIdFor(t).then(id => [t, id] as const)))
+      .then(pairs => this.printIds.update(m => ({ ...m, ...Object.fromEntries(pairs) })))
+      .catch(() => {});
+  });
 
   // ── UI-only state ─────────────────────────────────────────────────────────
   // True while loadData() runs, so the page shows grey shimmer placeholders.

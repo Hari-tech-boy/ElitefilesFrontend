@@ -11,6 +11,7 @@ import { showToast } from '../../../shared/components/toast/toast.component';
 import { ShareStatus, ShareResult } from '../../../core/models/share.model';
 import { formatDurationText } from '../../../shared/utils/format-duration';
 import { PrintNote, printNoteSentence, printNoteText } from '../../../shared/utils/print-note';
+import { printIdFor } from '../../../shared/utils/print-footer';
 
 @Component({
   selector: 'app-share-success',
@@ -146,6 +147,9 @@ export class ShareSuccessComponent implements OnInit {
    */
   /** The print note chosen on the upload page (only right after the upload). */
   printNote = computed<PrintNote | null>(() => this.result()?.printNote ?? null);
+  // Short Print ID ("EF-7K2QXM") the shop's papers carry at the bottom, with
+  // the copy number: lets Priya match a paper to this share
+  printId = signal('');
   readonly noteText = printNoteText;
 
   whatsappPasswordUrl = computed(() => {
@@ -164,6 +168,7 @@ export class ShareSuccessComponent implements OnInit {
     }
     const tk = raw;
     this.token.set(tk);
+    printIdFor(tk).then(id => this.printId.set(id)).catch(() => {});
 
     // Take the just-created share (with its one-time password). Only works
     // right after an upload of THIS token; afterwards it is cleared everywhere.

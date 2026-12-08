@@ -129,6 +129,9 @@
                     {{ printed }}
                   </span>
                 }
+                @if (printIds()[share.token]; as pid) {
+                  <span class="share__views" title="Printed small at the bottom of every paper, with the copy number">Print ID {{ pid }}</span>
+                }
               </div>
             </div>
 
@@ -180,7 +183,7 @@
                 <tr>
                   <td class="history__name" [title]="h.originalFilename || 'Document'">{{ h.originalFilename || 'Document' }}</td>
                   <td class="history__date">{{ h.createdAt | date: 'd MMM y' }}</td>
-                  <td class="history__views">{{ viewsLabel(h.viewCount) }}@if (printsLabel(h); as printed) {<br />{{ printed }}}</td>
+                  <td class="history__views">{{ viewsLabel(h.viewCount) }}@if (printsLabel(h); as printed) {<br />{{ printed }}}@if (printIds()[h.token]; as pid) {<br />{{ pid }}}</td>
                   <td class="history__status"><span class="badge" [class]="getStatusClass(h.status)">{{ statusLabel(h.status) }}</span></td>
                 </tr>
               }

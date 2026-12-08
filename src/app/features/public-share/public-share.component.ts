@@ -13,6 +13,7 @@ import { CountdownRingComponent } from '../../shared/components/countdown-ring/c
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../shared/utils/pdfjs-loader';
 import { PrintNote, printNoteText, readPrintNote } from '../../shared/utils/print-note';
+import { FooterCanvas, printFooterText, printIdFor, stampPrintFooter } from '../../shared/utils/print-footer';
 
 // pdf.js is loaded on demand by the shared loader (shared/utils/pdfjs-loader.ts)
 
@@ -218,6 +219,9 @@ const PRINT_MAX_PIXELS = 25_000_000;
                 <span>{{ printCount() }} of {{ printLimit() }} printed. A press counts even if you cancel the print window.</span>
               } @else if (printNote(); as n) {
                 <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
+              }
+              @if (printId()) {
+                <span>Each paper gets a small line at the bottom with Print ID <b>{{ printId() }}</b> and its copy number.</span>
               }
             </div>
           </div>
@@ -575,6 +579,9 @@ export class PublicShareComponent implements OnInit {
   // copies the sender allowed and copies already printed. null = older server
   printLimit = signal<number | null>(null);
   printCount = signal(0);
+  // Short Print ID of this share ("EF-7K2QXM"), printed small at the bottom
+  // of every page with the copy number; the owner sees the same ID
+  printId = signal('');
   copiesLeft = computed(() => {
     const limit = this.printLimit();
     return limit === null ? null : Math.max(0, limit - this.printCount());
@@ -585,9 +592,10 @@ export class PublicShareComponent implements OnInit {
   // printed the last copy (also works when the socket is blocked)
   private localEnd = signal<ShareEndReason | null>(null);
   endReason = computed(() => this.localEnd() ?? this.socketService.endReason());
-  // true from a counted press until the print window closes: an end of the
-  // share in that time waits, so the last copy still prints
-  private printWindowOpen = false;
+  // true from the moment a copy is being counted until the print window
+  // closes: an end of the share in that time waits (teardownWaiting), so a
+  // counted copy — usually the last one, which ends the share — still prints
+  private holdWipe = false;
   private teardownWaiting = false;
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
@@ -641,6 +649,7 @@ export class PublicShareComponent implements OnInit {
       return;
     }
     this.token = raw;
+    printIdFor(raw).then(id => this.printId.set(id)).catch(() => {});
 
     // Start downloading the PDF reader now, while Ravi types the password,
     // so the document appears faster after he presses View.
@@ -852,10 +861,10 @@ export class PublicShareComponent implements OnInit {
    * destroy. Safe to call more than once.
    */
   private teardown(showEnded = true) {
-    // The share ended while the print window is open (usually: the last copy
-    // was just counted). Wipe after the window closes, so the copy prints.
-    // Leaving the page (showEnded false) never waits.
-    if (showEnded && this.printWindowOpen && !this.torndown) {
+    // The share ended while a copy is being counted or printed (usually: the
+    // last copy was just counted). Wipe after the print window closes, so the
+    // copy prints. Leaving the page (showEnded false) never waits.
+    if (showEnded && this.holdWipe && !this.torndown) {
       this.teardownWaiting = true;
       return;
     }
@@ -953,36 +962,18 @@ export class PublicShareComponent implements OnInit {
     this.preparingPrint.set(true);
     this.printMsg.set('');
     this.clearPrintImages();
-    const images: PrintImage[] = [];
+    let images: PrintImage[] = [];
     let handedOver = false;
+    let printCalled = false;
     try {
-      // ── 1. Pages at print resolution ──────────────────────────────────────
+      // ── 1. Pages at print resolution, footer included ─────────────────────
+      // The footer needs the copy number before the server has counted it:
+      // use the next number. Step 2 corrects it if another PC printed meanwhile.
+      const expected = this.printCount() + 1;
       try {
-        for (let i = 1; i <= doc.numPages; i++) {
-          if (this.torndown) return;
-          const page = await doc.getPage(i);
-          const base = page.getViewport({ scale: 1 });
-          const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
-          // A landscape page is drawn a quarter turn round (top to the left,
-          // like a printer's own landscape), so EVERY print image is portrait
-          // and fits the one portrait @page. Paper goes through portrait anyway.
-          const landscape = base.width > base.height;
-          const rotation = landscape ? (page.rotate + 270) % 360 : page.rotate;
-          const viewport = page.getViewport({ scale: dpi / 72, rotation });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.floor(viewport.width);
-          canvas.height = Math.floor(viewport.height);
-          await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
-          const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
-          canvas.width = 0; canvas.height = 0; // free the pixels at once
-          if (!blob || this.torndown) return;
-          // Real size, but never bigger than one A4 sheet (210 x 297 mm): a long
-          // page (16:9 slide, Legal) is shrunk to fit instead of running onto
-          // a second sheet. A4 and smaller pages (ID card) keep their real size.
-          const shortMm = (Math.min(base.width, base.height) * 25.4) / 72;
-          const longMm = (Math.max(base.width, base.height) * 25.4) / 72;
-          images.push({ url: URL.createObjectURL(blob), widthMm: Math.min(shortMm, 210, (297 * shortMm) / longMm) });
-        }
+        const made = await this.renderPrintImages(doc, expected);
+        if (!made) return;
+        images = made;
       } catch (err) {
         if (!this.torndown) {
           console.error('Print preparation failed:', err);
@@ -992,7 +983,38 @@ export class PublicShareComponent implements OnInit {
       }
 
       // ── 2. Count the copy on the server ───────────────────────────────────
-      if (!(await this.claimCopy()) || this.torndown) return;
+      // From here this paper must come out once counted. If the share ends
+      // meanwhile (the last copy ends it at once, and the socket can say so
+      // before the answer arrives), the wipe waits for the print window. The
+      // finally below lets it run if the window never opens.
+      this.holdWipe = true;
+      // ...but not for ever while the answer is slow: after 30 s a share that
+      // ended meanwhile is wiped. The request itself is never cut off: the
+      // server would still count it, and a late answer must still print.
+      const holdTimer = setTimeout(() => this.releaseHold(), 30_000);
+      const claim = await this.claimCopy().finally(() => clearTimeout(holdTimer));
+      if (!claim || this.torndown) return;
+      this.holdWipe = true; // counted: this paper comes out, even after the 30 s
+      if (claim.count !== null && claim.count !== expected) {
+        // Another PC (or a lost answer) moved the count: this paper is a
+        // different copy number. Re-draw with the server's number, once more
+        // if that fails; then print what we have rather than nothing.
+        let again: PrintImage[] | null = null;
+        for (let attempt = 0; attempt < 2 && !again && !this.torndown; attempt++) {
+          if (attempt) await new Promise(r => setTimeout(r, 0)); // let the browser free memory
+          again = await this.renderPrintImages(doc, claim.count).catch(() => null);
+        }
+        if (this.torndown) {
+          again?.forEach(i => URL.revokeObjectURL(i.url));
+          return;
+        }
+        if (again) {
+          images.forEach(i => URL.revokeObjectURL(i.url));
+          images = again;
+        } else {
+          console.warn(`Print: could not re-draw copy ${claim.count}; the paper says copy ${expected}`);
+        }
+      }
 
       // ── 3. Open the print window ──────────────────────────────────────────
       this.printImages.set(images);
@@ -1002,22 +1024,118 @@ export class PublicShareComponent implements OnInit {
       await new Promise(r => setTimeout(r, 0));
       await Promise.all(Array.from(this.host.nativeElement.querySelectorAll<HTMLImageElement>('.print-pages img'))
         .map(img => img.decode().catch(() => {})));
-      this.printWindowOpen = true;
+      if (this.torndown) return; // the page is being left: nothing to print any more
       window.addEventListener('afterprint', () => this.afterPrintWindow(), { once: true });
+      printCalled = true;
       window.print();
     } finally {
       // Images that never reached printImages (share ended, not counted) are freed here
       if (!handedOver) images.forEach(i => URL.revokeObjectURL(i.url));
+      // The print window never opened: an end of the share that waited runs now
+      if (!printCalled && this.holdWipe) this.releaseHold();
       this.preparingPrint.set(false);
     }
   }
 
   /**
-   * What: asks the server for one copy (POST /share/:token/printed).
-   * @returns true when the copy was counted and the print window may open.
-   * Every other answer explains itself on the page, and nothing is printed.
+   * What: renders every page for paper and burns in the footer line
+   * ("EliteFiles · EF-7K2QXM · Copy 2 of 3 · 08 Dec 2026, 10:42 IST").
+   * - 300 dpi (the screen copy is only ~108 dpi), capped at PRINT_MAX_PIXELS
+   * - landscape pages turned a quarter round so every image is portrait
+   * - real size, never bigger than one A4 sheet
+   * - the line goes under a page shorter than A4, else in its bottom margin
+   *   (the page is drawn ~4 % smaller if that margin has content), see
+   *   stampPrintFooter
+   * @returns the images, or null if the share ended meanwhile. Throws if a
+   *          page cannot be rendered (nothing is counted then).
    */
-  private async claimCopy(): Promise<boolean> {
+  private async renderPrintImages(doc: PDFDocumentProxy, copy: number): Promise<PrintImage[] | null> {
+    const images: PrintImage[] = [];
+    const css = getComputedStyle(document.documentElement);
+    const colours = {
+      paper: css.getPropertyValue('--color-paper').trim() || 'white',
+      inkRgb: css.getPropertyValue('--paper-ink-rgb').trim() || '115 115 115',
+    };
+    const footer = printFooterText({ printId: this.printId(), copy, of: this.printLimit() });
+    // The canvas only uses a web font that has finished loading
+    await document.fonts?.load('500 30px "Inter Variable"').catch(() => undefined);
+    const newCanvas = (w: number, h: number): FooterCanvas => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c as FooterCanvas;
+    };
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        if (this.torndown) {
+          images.forEach(img => URL.revokeObjectURL(img.url));
+          return null;
+        }
+        const page = await doc.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
+        // A landscape page is drawn a quarter turn round (top to the left,
+        // like a printer's own landscape), so EVERY print image is portrait
+        // and fits the one portrait @page. Paper goes through portrait anyway.
+        const landscape = base.width > base.height;
+        const rotation = landscape ? (page.rotate + 270) % 360 : page.rotate;
+        const viewport = page.getViewport({ scale: dpi / 72, rotation });
+        const rendered = document.createElement('canvas');
+        rendered.width = Math.floor(viewport.width);
+        rendered.height = Math.floor(viewport.height);
+        await page.render({ canvasContext: rendered.getContext('2d')!, viewport }).promise;
+        // Real size, but never bigger than one A4 sheet (210 x 297 mm): a long
+        // page (16:9 slide, Legal) is shrunk to fit instead of running onto
+        // a second sheet. A4 and smaller pages (ID card) keep their real size.
+        const shortMm = (Math.min(base.width, base.height) * 25.4) / 72;
+        const longMm = (Math.max(base.width, base.height) * 25.4) / 72;
+        const widthMm = Math.min(shortMm, 210, (297 * shortMm) / longMm);
+        // Footer line (sizes in mm ON PAPER, so pixels per mm come from the
+        // printed width, not from the dpi)
+        const pxPerMm = rendered.width / widthMm;
+        // If the page must be drawn smaller, pdf.js draws it again at that
+        // size: sharp, and on a canvas exactly the page's size (pdf.js does
+        // not clip to the page box, so nothing cropped away reaches paper)
+        const rerender = async (scale: number): Promise<FooterCanvas> => {
+          const vp = page.getViewport({ scale: (dpi / 72) * scale, rotation });
+          const small = document.createElement('canvas');
+          small.width = Math.floor(vp.width);
+          small.height = Math.floor(vp.height);
+          await page.render({ canvasContext: small.getContext('2d')!, viewport: vp }).promise;
+          return small as FooterCanvas;
+        };
+        const stamped = await stampPrintFooter(rendered, footer, pxPerMm, colours, newCanvas, rerender);
+        const canvas = stamped.canvas as HTMLCanvasElement;
+        // A line under a narrow page (a card) can make the image wider than the page
+        const printedWidthMm = canvas.width / pxPerMm;
+        const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+        // free the pixels at once (both canvases when the line made a new one)
+        canvas.width = 0; canvas.height = 0;
+        rendered.width = 0; rendered.height = 0;
+        if (this.torndown) {
+          images.forEach(img => URL.revokeObjectURL(img.url));
+          return null;
+        }
+        if (!blob) throw new Error('A print page could not be encoded');
+        images.push({ url: URL.createObjectURL(blob), widthMm: printedWidthMm });
+      }
+    } catch (err) {
+      images.forEach(img => URL.revokeObjectURL(img.url));
+      throw err;
+    }
+    return images;
+  }
+
+  /**
+   * What: asks the server for one copy (POST /share/:token/printed).
+   * @returns the copy was counted: `count` is the server's new count (null
+   *          if the answer did not say). null: not counted; every such answer
+   *          explains itself on the page, and nothing is printed.
+   * No time limit on the request: the server counts it even if the browser
+   * gives up, so giving up could lose a counted copy (printDoc limits how
+   * long a slow answer can hold back the wipe instead).
+   */
+  private async claimCopy(): Promise<{ count: number | null } | null> {
     let response: Response;
     try {
       response = await fetch(shareApiUrl(this.token, 'printed'), {
@@ -1027,7 +1145,7 @@ export class PublicShareComponent implements OnInit {
       });
     } catch {
       this.printMsg.set('No connection to EliteFiles. Check the internet and press Print again.');
-      return false;
+      return null;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body: any = await response.json().catch(() => null);
@@ -1035,31 +1153,32 @@ export class PublicShareComponent implements OnInit {
     if (response.ok) {
       const d = body?.data;
       if (Number.isInteger(d?.printLimit)) this.printLimit.set(d.printLimit);
-      if (Number.isInteger(d?.printCount)) this.printCount.set(d.printCount);
-      return true;
+      const count = Number.isInteger(d?.printCount) ? (d.printCount as number) : null;
+      if (count !== null) this.printCount.set(count);
+      return { count };
     }
     if (response.status === 409) {
       // Every copy is already printed (e.g. on another PC)
       if (Number.isInteger(body?.printLimit)) this.printLimit.set(body.printLimit);
       this.printCount.set(this.printLimit() ?? this.printCount());
       this.printMsg.set('All copies the sender allowed are already printed.');
-      return false;
+      return null;
     }
     if (response.status === 410 || response.status === 404) {
       this.teardown();
-      return false;
+      return null;
     }
     if (response.status === 423) {
       this.teardown(false);
       this.viewState.set('LOCKED');
-      return false;
+      return null;
     }
     if (response.status === 429) {
       this.printMsg.set('Too many tries. Please wait a few minutes and press Print again.');
-      return false;
+      return null;
     }
     this.printMsg.set('Could not print right now. Please press Print again.');
-    return false;
+    return null;
   }
 
   /**
@@ -1068,12 +1187,21 @@ export class PublicShareComponent implements OnInit {
    * the window was open, wipes the document and shows the end screen.
    */
   private afterPrintWindow() {
-    this.printWindowOpen = false;
     this.clearPrintImages();
     if (this.copiesLeft() === 0) {
       this.localEnd.set('PRINTED');
       this.teardownWaiting = true;
     }
+    this.releaseHold();
+  }
+
+  /**
+   * What: ends the hold on the wipe (holdWipe) and runs a wipe that was
+   * waiting for it. Used when the print window closes, when it never opened,
+   * and when a slow copy count has held the wipe back for 30 s.
+   */
+  private releaseHold() {
+    this.holdWipe = false;
     if (this.teardownWaiting) {
       this.teardownWaiting = false;
       this.teardown();

@@ -93,6 +93,12 @@
         Their Print button works {{ n.copies === 1 ? 'once' : n.copies + ' times' }}, then the file is deleted.
       </p>
     }
+    @if (printId()) {
+      <!-- one <span>: .print-line is a flex row, loose text + <strong> would become 3 columns -->
+      <p class="print-line print-line--sub">
+        <span>Every paper carries a small line at the bottom: Print ID <strong>{{ printId() }}</strong> and its copy number{{ printLimit() ? ' ("Copy 1 of ' + printLimit() + '")' : '' }}. Two papers of the same page with the same copy number mean an extra copy was made.</span>
+      </p>
+    }
   </div>
   }
 
