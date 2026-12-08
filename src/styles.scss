@@ -575,3 +575,19 @@ img {
   ::view-transition-old(root),
   ::view-transition-new(root) { animation: none; }
 }
+
+// ── Printing ─────────────────────────────────────────────────────────────────
+// The aurora blobs never belong on paper. On the print-shop page the paper
+// gets only the white pages: without this the dark page background, the blobs
+// and the dark colour-scheme margins were printed when the shop ticked
+// "Background graphics" (a navy sheet, coloured blobs, near-black side margins
+// on Letter paper). The white background is ONLY for the print-shop page:
+// other pages keep their dark background, because their light text sits on it.
+// [data-theme] is repeated so this beats the themes' own color-scheme rule.
+@media print {
+  :root:has(app-public-share),
+  :root[data-theme]:has(app-public-share) { color-scheme: light; }
+  body:has(app-public-share) { background: var(--color-paper); }
+  body::before,
+  body::after { display: none; }
+}

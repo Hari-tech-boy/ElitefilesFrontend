@@ -65,7 +65,8 @@ type ViewState =
  * on the pages, trimmed password used for both server check and pdf.js.
  */
 /** One page prepared for printing (object URL of a print-resolution image). */
-interface PrintImage { url: string; widthMm: number; landscape: boolean }
+/** One page ready for paper: always portrait (landscape pages are drawn turned). */
+interface PrintImage { url: string; widthMm: number }
 
 /** Print resolution: 300 dpi, lowered for huge pages to stay within ~25 MP. */
 const PRINT_DPI = 300;
@@ -256,7 +257,7 @@ const PRINT_MAX_PIXELS = 25_000_000;
         @if (printImages().length) {
           <div class="print-pages" aria-hidden="true">
             @for (img of printImages(); track img.url) {
-              <img [src]="img.url" alt="" [style.width.mm]="img.widthMm" [class.print-land]="img.landscape" />
+              <img [src]="img.url" alt="" [style.width.mm]="img.widthMm" />
             }
           </div>
         }
@@ -487,8 +488,10 @@ const PRINT_MAX_PIXELS = 25_000_000;
        their own white margins (10 mm for photos), so nothing is cut off. */
     /* A4 paper (India's standard): without this, a printer set to US Letter
        would cut off the bottom 18 mm of every A4 page */
+    /* Every sheet is portrait: landscape pages arrive already turned (see
+       printDoc). A second, landscape @page made Chrome add an empty sheet
+       before a landscape page and shrink the other pages (fixed 8 Dec). */
     @page { size: A4 portrait; margin: 0; }
-    @page landscape-sheet { size: A4 landscape; margin: 0; }
     .print-note {
       position: sticky;
       top: 72px;
@@ -535,8 +538,10 @@ const PRINT_MAX_PIXELS = 25_000_000;
         display: block; padding: 20mm; font-size: 14pt; color: rgb(var(--paper-ink-rgb));
       }
       .print-pages { display: block; }
-      .print-pages img { display: block; max-width: 100%; height: auto; margin: 0; break-after: page; }
-      .print-pages img.print-land { page: landscape-sheet; }
+      .print-pages img { display: block; max-width: 100%; height: auto; margin: 0; }
+      /* New sheet BEFORE every page except the first. (break-after on every
+         page also broke after the LAST one: one empty sheet per print.) */
+      .print-pages img + img { break-before: page; }
     }
   `]
 })
@@ -958,7 +963,12 @@ export class PublicShareComponent implements OnInit {
           const page = await doc.getPage(i);
           const base = page.getViewport({ scale: 1 });
           const dpi = Math.min(PRINT_DPI, Math.sqrt(PRINT_MAX_PIXELS / (base.width * base.height)) * 72);
-          const viewport = page.getViewport({ scale: dpi / 72 });
+          // A landscape page is drawn a quarter turn round (top to the left,
+          // like a printer's own landscape), so EVERY print image is portrait
+          // and fits the one portrait @page. Paper goes through portrait anyway.
+          const landscape = base.width > base.height;
+          const rotation = landscape ? (page.rotate + 270) % 360 : page.rotate;
+          const viewport = page.getViewport({ scale: dpi / 72, rotation });
           const canvas = document.createElement('canvas');
           canvas.width = Math.floor(viewport.width);
           canvas.height = Math.floor(viewport.height);
@@ -966,7 +976,12 @@ export class PublicShareComponent implements OnInit {
           const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.92));
           canvas.width = 0; canvas.height = 0; // free the pixels at once
           if (!blob || this.torndown) return;
-          images.push({ url: URL.createObjectURL(blob), widthMm: (base.width * 25.4) / 72, landscape: base.width > base.height });
+          // Real size, but never bigger than one A4 sheet (210 x 297 mm): a long
+          // page (16:9 slide, Legal) is shrunk to fit instead of running onto
+          // a second sheet. A4 and smaller pages (ID card) keep their real size.
+          const shortMm = (Math.min(base.width, base.height) * 25.4) / 72;
+          const longMm = (Math.max(base.width, base.height) * 25.4) / 72;
+          images.push({ url: URL.createObjectURL(blob), widthMm: Math.min(shortMm, 210, (297 * shortMm) / longMm) });
         }
       } catch (err) {
         if (!this.torndown) {
