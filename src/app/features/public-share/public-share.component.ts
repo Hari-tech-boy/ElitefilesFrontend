@@ -14,6 +14,7 @@ import { ButtonComponent } from '../../shared/components/button/button.component
 import { loadPdfJs, SAFE_PDF_OPTIONS } from '../../shared/utils/pdfjs-loader';
 import { PrintNote, printNoteText, readPrintNote } from '../../shared/utils/print-note';
 import { FooterCanvas, printFooterText, printIdFor, stampPrintFooter } from '../../shared/utils/print-footer';
+import { openPrintWindow } from '../../shared/utils/print-window';
 
 // pdf.js is loaded on demand by the shared loader (shared/utils/pdfjs-loader.ts)
 
@@ -72,6 +73,21 @@ interface PrintImage { url: string; widthMm: number }
 /** Print resolution: 300 dpi, lowered for huge pages to stay within ~25 MP. */
 const PRINT_DPI = 300;
 const PRINT_MAX_PIXELS = 25_000_000;
+
+/**
+ * A phone's print screen that may still be open (print() came back at once)
+ * gets this long before the print images are freed, unless the page sees the
+ * screen close first. (The document itself stays on screen while the share lasts.)
+ */
+const PRINT_OPEN_MAX_MS = 120_000;
+/**
+ * Once the share has ended, a copy still waiting for its print window keeps
+ * the decrypted pages at most this long; then the page is wiped.
+ */
+const PRINT_END_GRACE_MS = 60_000;
+
+/** A counted copy still waiting for its print window (see printWait). */
+type PrintWait = 'none' | 'open' | 'not-opened';
 
 @Component({
   selector: 'app-public-share',
@@ -197,35 +213,52 @@ const PRINT_MAX_PIXELS = 25_000_000;
           }
 
           <!-- Each press = one copy, counted by the server BEFORE the print
-               window opens; disabled when no copies are left -->
-          <button type="button" class="print-btn" (click)="printDoc()"
-                  [disabled]="preparingPrint() || pdfPages().length === 0 || copiesLeft() === 0"
+               window opens; disabled when no copies are left. While a counted
+               copy's window did not open it re-opens that window (no count). -->
+          <button type="button" class="print-btn" (click)="onPrintButton()"
+                  [disabled]="preparingPrint() || pdfPages().length === 0 || (copiesLeft() === 0 && printWait() !== 'not-opened')"
                   [attr.aria-label]="printButtonAria()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
             <span>{{ printButtonText() }}</span>
           </button>
         </header>
 
-        <!-- The owner's print note ("Print 2 copies · Colour", read from
-             inside the encrypted file; never printed on the paper) and the
-             copy rules of the print limit (copies counted by the server) -->
-        @if (printNote() || printLimit() !== null) {
-          <div class="print-note" role="note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
-            <div>
-              <strong>{{ noteHeadline() }}</strong>
-              @if (printLimit() !== null) {
-                <span>Press Print once for each copy. Keep <b>Copies at 1</b>, paper A4, scale 100%{{ printNote()?.colour === false ? ', black & white' : printNote()?.colour ? ', colour' : '' }}.</span>
-                <span>{{ printCount() }} of {{ printLimit() }} printed. A press counts even if you cancel the print window.</span>
-              } @else if (printNote(); as n) {
-                <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
-              }
-              @if (printId()) {
-                <span>Each paper gets a small line at the bottom with Print ID <b>{{ printId() }}</b> and its copy number.</span>
-              }
+        <!-- Note and "did not open" box stick under the bar together, so the
+             Open print window button is in view wherever the shop has scrolled -->
+        <div class="print-sticky">
+          <!-- The owner's print note ("Print 2 copies · Colour", read from
+               inside the encrypted file; never printed on the paper) and the
+               copy rules of the print limit (copies counted by the server) -->
+          @if (printNote() || printLimit() !== null) {
+            <div class="print-note" role="note">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+              <div>
+                <strong>{{ noteHeadline() }}</strong>
+                @if (printLimit() !== null) {
+                  <span>Press Print once for each copy. Keep <b>Copies at 1</b>, paper A4, scale 100%{{ printNote()?.colour === false ? ', black & white' : printNote()?.colour ? ', colour' : '' }}.</span>
+                  <span>{{ printCount() }} of {{ printLimit() }} printed. A press counts even if you cancel the print window.</span>
+                } @else if (printNote(); as n) {
+                  <span>Set {{ n.copies === 1 ? '1 copy' : n.copies + ' copies' }} and {{ n.colour ? 'colour' : 'black & white' }} in the print window.</span>
+                }
+                @if (printId()) {
+                  <span>Each paper gets a small line at the bottom with Print ID <b>{{ printId() }}</b> and its copy number.</span>
+                }
+              </div>
             </div>
-          </div>
-        }
+          }
+          <!-- The browser ignored print() (some phones, in-app browsers, or a
+               second print too soon): the copy is counted, so it can only be
+               opened again here, never counted again -->
+          @if (printWait() === 'not-opened') {
+            <div class="print-retry" role="alert">
+              <p>{{ printWaitText() }}</p>
+              <button type="button" class="print-btn" (click)="retryPrintWindow()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+                <span>Open print window</span>
+              </button>
+            </div>
+          }
+        </div>
         @if (printMsg()) {
           <p class="print-msg" role="alert">{{ printMsg() }}</p>
         }
@@ -276,12 +309,19 @@ const PRINT_MAX_PIXELS = 25_000_000;
           @if (endReason() === 'REVOKED') {
             <h1>The sender has deleted this file</h1>
             <p>The owner removed this document before the timer ended. It can no longer be accessed.</p>
+          } @else if (endReason() === 'PRINTED' && copyNotPrinted()) {
+            <h1>All copies counted</h1>
+            <p>Every copy the sender allowed has been counted, so the document was deleted. The sender has been told.</p>
           } @else if (endReason() === 'PRINTED') {
             <h1>All copies printed</h1>
             <p>Every copy the sender allowed has been printed, so the document was deleted. The sender has been told.</p>
           } @else {
             <h1>File Permanently Deleted</h1>
             <p>This document has been securely deleted and can no longer be accessed.</p>
+          }
+          @if (copyNotPrinted()) {
+            <p class="end__lost">Copy {{ copyNotPrinted() }} was counted, but the print window did not open on this computer.
+               If that paper did not come out, ask the sender for a new link.</p>
           }
         </div>
       </section>
@@ -387,6 +427,7 @@ const PRINT_MAX_PIXELS = 25_000_000;
     .end__text { max-width: 420px; }
     .end__text h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
     .end__text p { color: var(--color-text-secondary); font-size: 0.95rem; }
+    .end__text .end__lost { margin-top: 12px; color: var(--color-warning); font-size: 0.9rem; }
 
     /* ── Viewer ── */
     .viewer { flex: 1; display: flex; flex-direction: column; }
@@ -496,10 +537,8 @@ const PRINT_MAX_PIXELS = 25_000_000;
        printDoc). A second, landscape @page made Chrome add an empty sheet
        before a landscape page and shrink the other pages (fixed 8 Dec). */
     @page { size: A4 portrait; margin: 0; }
+    .print-sticky { position: sticky; top: 72px; z-index: 40; }
     .print-note {
-      position: sticky;
-      top: 72px;
-      z-index: 40;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -508,7 +547,8 @@ const PRINT_MAX_PIXELS = 25_000_000;
       padding: 12px 16px;
       border-radius: var(--radius-md);
       border: 1px solid rgb(var(--success-rgb) / 0.45);
-      background: rgb(var(--success-rgb) / 0.14);
+      /* tint on a solid surface: the box is sticky and slides over the white page */
+      background: linear-gradient(rgb(var(--success-rgb) / 0.14), rgb(var(--success-rgb) / 0.14)), var(--color-surface);
       color: var(--color-text-primary);
     }
     .print-note svg { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--color-success-bright); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -525,11 +565,30 @@ const PRINT_MAX_PIXELS = 25_000_000;
       background: rgb(var(--danger-rgb) / 0.14);
       font-size: 0.85rem;
     }
+    /* "The print window did not open" box with its Open print window button */
+    .print-retry {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      margin: 8px auto 0;
+      width: min(100% - 24px, 760px);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgb(var(--pro-rgb) / 0.5);
+      background: linear-gradient(rgb(var(--pro-rgb) / 0.14), rgb(var(--pro-rgb) / 0.14)), var(--color-surface);
+      color: var(--color-text-primary);
+      font-size: 0.85rem;
+    }
+    .print-retry p { flex: 1 1 260px; }
     .print-blocked { display: none; }
 
     @media print {
       .topbar,
+      .print-sticky,
       .print-note,
+      .print-retry,
       .print-msg,
       .site-footer,
       .page-no { display: none !important; }
@@ -597,6 +656,23 @@ export class PublicShareComponent implements OnInit {
   // counted copy — usually the last one, which ends the share — still prints
   private holdWipe = false;
   private teardownWaiting = false;
+  // The counted copy after print(): 'none' = nothing waiting; 'open' = a
+  // phone's print screen may still be open (print() came back at once);
+  // 'not-opened' = the browser ignored print(), the copy waits for the
+  // "Open print window" button (which never counts another copy)
+  printWait = signal<PrintWait>('none');
+  // Copy number of the waiting paper ("Copy 2 of 3 is already counted")
+  printWaitCopy = signal(0);
+  // true after "Open print window" was pressed and the window still did not open
+  retryFailed = signal(false);
+  // true once the share has ended while a counted copy was still waiting
+  endedMeanwhile = signal(false);
+  // Copy number that was counted but never got a print window (end screen note)
+  copyNotPrinted = signal(0);
+  // When the share has ended: time by which a waiting copy is given up
+  private wipeDeadline: number | null = null;
+  private printWatchdog: ReturnType<typeof setTimeout> | null = null;
+  private printWaitOff: (() => void) | null = null;
   isUrgent = computed(() => this.socketService.timeRemaining() < 60);
 
   // UI only: show the typed password as plain text (eye button)
@@ -658,8 +734,16 @@ export class PublicShareComponent implements OnInit {
     // Server says the share ended (timer, or the owner revoked it)
     const cleanup = this.socketService.onCountdownExpired(() => this.teardown());
 
+    // The tab is being left (closed, reloaded, another site): a copy still
+    // waiting for its print window is given up, so a wipe it held runs now
+    const onPageHide = () => {
+      if (this.printWait() !== 'none') this.giveUpPrintWait();
+    };
+    window.addEventListener('pagehide', onPageHide);
+
     this.destroyRef.onDestroy(() => {
       cleanup();
+      window.removeEventListener('pagehide', onPageHide);
       this.socketService.disconnectViewer();
     });
   }
@@ -864,12 +948,18 @@ export class PublicShareComponent implements OnInit {
     // The share ended while a copy is being counted or printed (usually: the
     // last copy was just counted). Wipe after the print window closes, so the
     // copy prints. Leaving the page (showEnded false) never waits.
+    // The wait is short: a copy still waiting for its print window keeps the
+    // pages at most PRINT_END_GRACE_MS after the end (armPrintWatchdog).
     if (showEnded && this.holdWipe && !this.torndown) {
       this.teardownWaiting = true;
+      this.endedMeanwhile.set(true);
+      this.wipeDeadline ??= Date.now() + PRINT_END_GRACE_MS;
+      this.armPrintWatchdog();
       return;
     }
     if (!this.torndown) {
       this.torndown = true;
+      this.stopPrintWait();
       if (this.expiryTimer) clearTimeout(this.expiryTimer);
       this.expiryTimer = null;
 
@@ -910,6 +1000,7 @@ export class PublicShareComponent implements OnInit {
   /** Text on the Print button: "Print", "Print (2 left)", "Printed". */
   printButtonText(): string {
     if (this.preparingPrint()) return 'Preparing…';
+    if (this.printWait() === 'not-opened') return 'Open print window';
     const left = this.copiesLeft();
     if (left === 0) return 'Printed';
     if (left === null || this.printLimit() === 1) return 'Print';
@@ -918,6 +1009,7 @@ export class PublicShareComponent implements OnInit {
 
   printButtonAria(): string {
     if (this.preparingPrint()) return 'Preparing pages for printing';
+    if (this.printWait() === 'not-opened') return 'Open the print window for the copy already counted';
     const left = this.copiesLeft();
     if (left === 0) return 'All allowed copies are printed';
     return left === null ? 'Print document' : `Print one copy, ${copiesLabel(left)} left`;
@@ -931,17 +1023,63 @@ export class PublicShareComponent implements OnInit {
   }
 
   /**
+   * What: the explanation under the bar when the print window did not open:
+   * "Copy 2 of 3 is already counted…", plus what to do if it keeps failing
+   * and, once the share has ended, that the page closes soon.
+   */
+  printWaitText(): string {
+    const limit = this.printLimit();
+    const copy = this.printWaitCopy();
+    const which = limit !== null && copy > 0 ? `Copy ${copy} of ${limit}` : 'This copy';
+    const ended = this.endedMeanwhile();
+    if (!this.retryFailed()) {
+      const text = `The print window did not open. ${which} is already counted, so press Open print window to print it.`;
+      return ended ? `${text} The link has ended, so this page closes in about a minute.` : text;
+    }
+    const base = `The print window still did not open. ${which} is counted. ` +
+      'This browser may not be allowed to print (for example the browser inside another app).';
+    if (ended) {
+      // The link is over: it cannot be opened anywhere else
+      return `${base} The link has ended, so this page closes in about a minute. ` +
+        'If the paper does not come out, ask the sender for a new link.';
+    }
+    const left = this.copiesLeft();
+    const leftText = left === null ? '' : ` (${copiesLabel(left)} left)`;
+    return `${base} You can open the link in Chrome or Edge on a computer, but printing there uses one more copy${leftText}.`;
+  }
+
+  /**
    * What: Ctrl+P / Cmd+P on this page. Blocked: only the Print button prints,
    * because only the button counts the copy. (The browser menu's Print still
    * opens, but its paper only says "use the Print button", see @media print.)
+   * Exception: a counted copy whose print window did not open — then the
+   * keys open it (same as the "Open print window" button, nothing counted).
    */
   blockPrintKey(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'p') {
       event.preventDefault();
+      if (this.printWait() === 'not-opened') {
+        this.retryPrintWindow();
+        return;
+      }
       if (this.viewState() === 'VIEWER') {
         this.printMsg.set('Please use the Print button at the top. It counts the copies the sender allowed.');
       }
     }
+  }
+
+  /**
+   * What: the Print button at the top. Normally it prints one more copy
+   * (printDoc). While a counted copy's print window did not open, it opens
+   * that window again instead — synchronously, inside the click, so the
+   * browser treats it as the user's own action — and counts nothing.
+   */
+  onPrintButton() {
+    if (this.printWait() === 'not-opened') {
+      this.retryPrintWindow();
+      return;
+    }
+    void this.printDoc();
   }
 
   /**
@@ -950,15 +1088,20 @@ export class PublicShareComponent implements OnInit {
    *      copy is only ~108 dpi) — nothing is counted if this fails
    *   2. asks the server for one copy (POST /share/:token/printed, with the
    *      password): 200 = counted, 409 = no copies left, 410 = ended
-   *   3. only then opens the print window
+   *   3. only then opens the print window (showPrintWindow)
    * Each page prints at its real size (A4 = 210 mm, a card = 85.6 mm).
    * The print images live only while the window is open ("afterprint").
    * After the last copy the server ends the share; this page shows "All
    * copies printed" once the print window closes.
    */
   async printDoc() {
+    // Never count again while a counted copy still waits for its window
+    if (this.printWait() === 'not-opened') return;
+    // A phone's print screen that may have stayed open: pressing Print again
+    // means it is done with, so its pages are freed first
+    if (this.printWait() === 'open') this.afterPrintWindow();
     const doc = this.pdfDoc;
-    if (!doc || this.preparingPrint() || this.copiesLeft() === 0) return;
+    if (!doc || this.torndown || this.preparingPrint() || this.copiesLeft() === 0) return;
     this.preparingPrint.set(true);
     this.printMsg.set('');
     this.clearPrintImages();
@@ -995,6 +1138,15 @@ export class PublicShareComponent implements OnInit {
       const claim = await this.claimCopy().finally(() => clearTimeout(holdTimer));
       if (!claim || this.torndown) return;
       this.holdWipe = true; // counted: this paper comes out, even after the 30 s
+      // This claim used the last copy: the server has already ended the share
+      // (reason PRINTED), even if the socket never tells this page (blocked).
+      // Start the same 60 s limit as any other end, so a print window that
+      // does not open cannot keep the pages after the end (?= : retries
+      // and a later end event never push it back).
+      if (this.copiesLeft() === 0) {
+        this.endedMeanwhile.set(true);
+        this.wipeDeadline ??= Date.now() + PRINT_END_GRACE_MS;
+      }
       if (claim.count !== null && claim.count !== expected) {
         // Another PC (or a lost answer) moved the count: this paper is a
         // different copy number. Re-draw with the server's number, once more
@@ -1025,9 +1177,8 @@ export class PublicShareComponent implements OnInit {
       await Promise.all(Array.from(this.host.nativeElement.querySelectorAll<HTMLImageElement>('.print-pages img'))
         .map(img => img.decode().catch(() => {})));
       if (this.torndown) return; // the page is being left: nothing to print any more
-      window.addEventListener('afterprint', () => this.afterPrintWindow(), { once: true });
       printCalled = true;
-      window.print();
+      this.showPrintWindow(claim.count ?? expected, false);
     } finally {
       // Images that never reached printImages (share ended, not counted) are freed here
       if (!handedOver) images.forEach(i => URL.revokeObjectURL(i.url));
@@ -1187,12 +1338,123 @@ export class PublicShareComponent implements OnInit {
    * the window was open, wipes the document and shows the end screen.
    */
   private afterPrintWindow() {
+    this.stopPrintWait();
     this.clearPrintImages();
     if (this.copiesLeft() === 0) {
       this.localEnd.set('PRINTED');
       this.teardownWaiting = true;
     }
     this.releaseHold();
+  }
+
+  /**
+   * What: opens the print window for the counted copy `copy` (its pages are
+   * already on the page) and acts on what happened:
+   * - closed     -> the paper is done: free the pages (afterPrintWindow)
+   * - open       -> a phone may still show its print screen: keep the pages
+   *                 until it is closed (waitForPrintWindow)
+   * - not-opened -> the browser ignored print(): keep the pages and show
+   *                 "Open print window"; the copy is never counted again
+   * Synchronous on purpose: from a click, nothing may run before print().
+   */
+  private showPrintWindow(copy: number, retry: boolean) {
+    // The old wait's listeners must not see this call's own events
+    this.stopPrintWait();
+    if (!retry) this.retryFailed.set(false);
+    const outcome = openPrintWindow();
+    if (outcome === 'closed') {
+      this.afterPrintWindow();
+      return;
+    }
+    if (outcome === 'not-opened' && retry) this.retryFailed.set(true);
+    this.waitForPrintWindow(outcome, copy);
+  }
+
+  /**
+   * What: the "Open print window" button (and the top button / Ctrl+P while
+   * a copy waits). Opens the window again for the copy already counted;
+   * calls print() straight away so Chrome does not brake it. Counts nothing.
+   */
+  retryPrintWindow() {
+    if (this.printWait() !== 'not-opened' || this.torndown || this.printImages().length === 0) return;
+    this.printMsg.set('');
+    this.showPrintWindow(this.printWaitCopy(), true);
+  }
+
+  /**
+   * What: keeps a counted copy's pages while its print window may still come
+   * or still be open, and listens for the end of it:
+   * - 'afterprint' (also from the browser menu's Print, which prints these
+   *   same counted pages) -> printed
+   * - 'open' only: the page coming back after it was left (the phone's print
+   *   screen covered it: blur or hidden, then focus or visible) -> printed
+   * - the watchdog (armPrintWatchdog) and leaving the tab (pagehide) -> given up
+   */
+  private waitForPrintWindow(state: 'open' | 'not-opened', copy: number) {
+    this.printWait.set(state);
+    this.printWaitCopy.set(copy);
+    let away = false;
+    const done = () => this.afterPrintWindow();
+    const onBlur = () => { away = true; };
+    const onFocus = () => { if (away) done(); };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') away = true;
+      else if (away) done();
+    };
+    window.addEventListener('afterprint', done);
+    if (state === 'open') {
+      window.addEventListener('blur', onBlur);
+      window.addEventListener('focus', onFocus);
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    this.printWaitOff = () => {
+      window.removeEventListener('afterprint', done);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    this.armPrintWatchdog();
+  }
+
+  /**
+   * What: the time limit of a waiting copy.
+   * - 'open': PRINT_OPEN_MAX_MS, then the print screen is taken as closed.
+   * - 'not-opened' while the share lasts: no limit; the button stays (the
+   *   document is on screen anyway, and the copy is already paid for).
+   * - once the share has ended: never later than wipeDeadline (the end +
+   *   PRINT_END_GRACE_MS), however often the button is pressed.
+   */
+  private armPrintWatchdog() {
+    if (this.printWatchdog) clearTimeout(this.printWatchdog);
+    this.printWatchdog = null;
+    const state = this.printWait();
+    if (state === 'none') return;
+    let ms = state === 'open' ? PRINT_OPEN_MAX_MS : Infinity;
+    if (this.wipeDeadline !== null) ms = Math.min(ms, Math.max(0, this.wipeDeadline - Date.now()));
+    if (ms === Infinity) return;
+    this.printWatchdog = setTimeout(() => {
+      this.printWatchdog = null;
+      this.giveUpPrintWait();
+    }, ms);
+  }
+
+  /**
+   * What: stops waiting for a print window (time limit reached, or the tab
+   * is being left). A copy whose window never opened is remembered for the
+   * end screen ("Copy 2 was counted but the print window did not open").
+   */
+  private giveUpPrintWait() {
+    if (this.printWait() === 'not-opened') this.copyNotPrinted.set(this.printWaitCopy());
+    this.afterPrintWindow();
+  }
+
+  /** Removes the waiting copy's listeners and time limit (pages stay; callers free them). */
+  private stopPrintWait() {
+    if (this.printWatchdog) clearTimeout(this.printWatchdog);
+    this.printWatchdog = null;
+    this.printWaitOff?.();
+    this.printWaitOff = null;
+    this.printWait.set('none');
   }
 
   /**
