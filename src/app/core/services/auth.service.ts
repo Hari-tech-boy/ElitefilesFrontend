@@ -10,6 +10,7 @@ import { environment } from '../../../environments/environment';
 import { LoginDto, RegisterDto, AuthResponse, RefreshResponse, User, toUser } from '../models/user.model';
 import { setAuth, clearAuth, setAccessToken, setAuthUser } from '../../state/auth/auth.state';
 import { SocketService } from './socket.service';
+import { clearProStatus } from '../../state/subscription/subscription.state';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -83,6 +84,7 @@ export class AuthService {
       // Continue logout even if API call fails
     }
     clearAuth();
+    clearProStatus();
     this.router.navigate(['/login']);
   }
 

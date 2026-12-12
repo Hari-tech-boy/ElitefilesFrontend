@@ -64,7 +64,14 @@
         </span>
         @if (isPro()) {
           <span class="stat__value"><span class="badge badge--pro">PRO</span></span>
-          <span class="stat__label">Plan</span>
+          @if (passEnd(); as end) {
+            <span class="stat__label">Until {{ end | date: 'd MMM y' }}</span>
+            @if (passEndsSoon()) {
+              <a routerLink="/pricing" class="stat__link">Renew →</a>
+            }
+          } @else {
+            <span class="stat__label">Plan</span>
+          }
         } @else {
           <span class="stat__value">Free</span>
           <span class="stat__label">Plan</span>

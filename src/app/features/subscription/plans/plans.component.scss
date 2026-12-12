@@ -285,3 +285,22 @@
 @media (prefers-reduced-motion: reduce) {
   .plan--pro::before { animation: none; opacity: 0.8; }
 }
+
+// ── Pro purchase: notes under the button + payment error ────────────────────
+.plan__note {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.plan__cta app-button + app-button { display: block; margin-top: 8px; }
+
+.pay-msg {
+  margin: 10px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-align: center;
+
+  &--error { color: var(--color-danger); }
+}

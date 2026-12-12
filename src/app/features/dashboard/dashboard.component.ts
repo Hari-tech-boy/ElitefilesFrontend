@@ -25,6 +25,8 @@ import { CountdownRingComponent } from '../../shared/components/countdown-ring/c
 import { Shield3dComponent } from '../../shared/components/shield-3d/shield-3d.component';
 import { printIdFor } from '../../shared/utils/print-footer';
 import { showToast } from '../../shared/components/toast/toast.component';
+import { SubscriptionService } from '../../core/services/subscription.service';
+import { proExpiresAt, proStatus } from '../../state/subscription/subscription.state';
 import { formatDurationText } from '../../shared/utils/format-duration';
 
 @Component({
@@ -47,7 +49,20 @@ export class DashboardComponent implements OnInit {
   usage = dailyUsage;
   unread = unreadCount;
 
-  isPro = computed(() => this.user()?.userplan?.toUpperCase() === 'PRO');
+  // PRO from the server's fresh status when loaded (a pass that just ended
+  // shows Free at once), else from the login token.
+  isPro = computed(() => {
+    const s = proStatus();
+    return s ? s.userplan === 'PRO' : this.user()?.userplan?.toUpperCase() === 'PRO';
+  });
+
+  // Pro pass end ("Until 11 Jan 2027"); "Renew →" in the last 3 days.
+  private subscription = inject(SubscriptionService);
+  passEnd = proExpiresAt;
+  passEndsSoon = computed(() => {
+    const end = this.passEnd();
+    return !!end && end.getTime() - this.now() < 3 * 24 * 60 * 60 * 1000;
+  });
   revokingToken = signal<string | null>(null);
 
   // Print ID per share token ("EF-7K2QXM"): the shop's papers carry it at the
@@ -102,6 +117,11 @@ export class DashboardComponent implements OnInit {
   // Starts data loading, the 1-second clock and the live socket updates.
   ngOnInit(): void {
     this.loadData();
+    // The DB plan may differ from the token (Pro just bought on another tab):
+    // once the status is in, load the Pro-only history if it now says PRO.
+    this.subscription.loadStatus()
+      .then(() => { if (this.isPro()) this.shareService.getShareHistory().catch(() => {}); })
+      .catch(() => {});
 
     // One shared ticker for the countdown rings; stopped when we leave the page.
     const tick = setInterval(() => this.now.set(Date.now()), 1000);
