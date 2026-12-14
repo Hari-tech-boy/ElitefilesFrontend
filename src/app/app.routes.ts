@@ -2,7 +2,7 @@
 // EliteFiles | App Routes — Lazy Loading with Standalone Components
 // ============================================================================
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -34,6 +34,12 @@ export const routes: Routes = [
     path: 'dashboard',
     loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
     canActivate: [authGuard],
+  },
+  {
+    // Owner dashboard: users, Pro, earnings, usage (app owner only)
+    path: 'admin',
+    loadComponent: () => import('./features/admin/admin-dashboard.component').then(m => m.AdminDashboardComponent),
+    canActivate: [adminGuard],
   },
   {
     path: 'share/:token',

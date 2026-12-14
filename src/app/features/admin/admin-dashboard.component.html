@@ -1,0 +1,209 @@
+<div class="page admin" [attr.aria-busy]="loading()">
+  <!-- ── Title + refresh ─────────────────────────────────────────────────── -->
+  <div class="admin-head rise">
+    <div>
+      <h1 class="page-title"><span class="gradient-text">Owner dashboard</span></h1>
+      <p class="page-subtitle">
+        Counts only, no personal data · India time
+        @if (stats(); as s) { · updated {{ s.generatedAt | date: 'shortTime' }} }
+      </p>
+    </div>
+    <button type="button" class="btn-link btn-link--ghost admin-head__refresh" (click)="load()" [disabled]="loading()">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      {{ loading() ? 'Loading…' : 'Refresh' }}
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="card admin-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (!stats() && loading()) {
+    <div class="tiles" aria-hidden="true">
+      @for (i of [0, 1, 2, 3]; track i) { <div class="tile card skeleton"></div> }
+    </div>
+  }
+
+  @if (stats(); as s) {
+    <!-- ── Headline numbers ──────────────────────────────────────────────── -->
+    <section class="tiles" aria-label="Headline numbers">
+      <div class="tile card rise" style="--i: 1">
+        <span class="tile__label">Total users</span>
+        <span class="tile__value">{{ s.users.active | number }}</span>
+        <span class="tile__note">+{{ s.users.new7d }} this week · +{{ s.users.newToday }} today</span>
+      </div>
+      <div class="tile card rise" style="--i: 2">
+        <span class="tile__label">Free users</span>
+        <span class="tile__value">{{ s.users.free | number }}</span>
+        <span class="tile__note">{{ s.users.freeHitLimit30d }} used all daily shares (30 d)</span>
+      </div>
+      <div class="tile tile--pro card rise" style="--i: 3">
+        <span class="tile__label">Pro users</span>
+        <span class="tile__value">{{ s.users.pro | number }}</span>
+        <span class="tile__note">{{ s.users.proPaidPass }} paid · {{ s.users.proByHand }} given by hand</span>
+      </div>
+      <div class="tile tile--money card rise" style="--i: 4">
+        <span class="tile__label">Total earned</span>
+        <span class="tile__value">{{ inr(s.earnings.totalInr) }}</span>
+        <span class="tile__note">{{ inr(s.earnings.monthInr) }} this month</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <!-- ── Users ─────────────────────────────────────────────────────── -->
+      <section class="card panel rise" style="--i: 5" aria-labelledby="h-users">
+        <h2 id="h-users" class="section-title">Users</h2>
+
+        @if (planSplit(); as p) {
+          <div class="split" role="img"
+               [attr.aria-label]="'Free ' + s.users.free + ', Pro ' + s.users.pro">
+            @if (p.freePct > 0) { <span class="split__seg split__seg--free" [style.flex-grow]="p.freePct"></span> }
+            @if (p.proPct > 0) { <span class="split__seg split__seg--pro" [style.flex-grow]="p.proPct"></span> }
+          </div>
+          <ul class="legend">
+            <li><span class="dot dot--free"></span>Free <b>{{ s.users.free }}</b> · {{ p.freePct | number: '1.0-0' }}%</li>
+            <li><span class="dot dot--pro"></span>Pro <b>{{ s.users.pro }}</b> · {{ p.proPct | number: '1.0-0' }}%</li>
+          </ul>
+        }
+
+        <dl class="facts">
+          <div><dt>New sign-ups</dt><dd>{{ s.users.newToday }} today · {{ s.users.new7d }} in 7 d · {{ s.users.new30d }} in 30 d</dd></div>
+          <div><dt>Active (made a share)</dt><dd>{{ s.users.activeToday }} today · {{ s.users.active7d }} in 7 d · {{ s.users.active30d }} in 30 d</dd></div>
+          <div><dt>Bought Pro (Free → paid)</dt><dd>{{ s.earnings.payingUsers }} of {{ s.users.active }} users · {{ s.users.conversionPct }}%</dd></div>
+          <div><dt>Upgrade chances</dt><dd>{{ s.users.freeHitLimit30d }} Free users used all their daily shares</dd></div>
+          @if (s.users.total !== s.users.active) {
+            <div><dt>Deactivated accounts</dt><dd>{{ s.users.total - s.users.active }}</dd></div>
+          }
+        </dl>
+      </section>
+
+      <!-- ── Earnings ──────────────────────────────────────────────────── -->
+      <section class="card panel rise" style="--i: 6" aria-labelledby="h-money">
+        <h2 id="h-money" class="section-title">
+          Earnings
+          <span class="badge" [class.badge--active]="s.earnings.mode === 'live' && s.earnings.ready"
+                [class.badge--expired]="s.earnings.mode !== 'live' || !s.earnings.ready">{{ modeLabel() }}</span>
+        </h2>
+
+        <div class="mini">
+          <div><span>Today</span><b>{{ inr(s.earnings.todayInr) }}</b></div>
+          <div><span>This month</span><b>{{ inr(s.earnings.monthInr) }}</b></div>
+          <div><span>Last 30 days</span><b>{{ inr(s.earnings.last30Inr) }}</b></div>
+        </div>
+
+        <div class="chart">
+          <p class="chart__readout" aria-live="polite"><b>{{ monthReadout().value }}</b> {{ monthReadout().text }}</p>
+          <div class="chart__plot chart__plot--months" (mouseleave)="hoverMonth.set(null)">
+            <span class="chart__max">{{ inr(monthMax()) }}</span>
+            @for (b of monthBars(); track b.month; let i = $index) {
+              <span class="bar bar--money" tabindex="0" role="img" [attr.aria-label]="b.aria"
+                    [class.is-hover]="hoverMonth() === i"
+                    (mouseenter)="hoverMonth.set(i)" (focus)="hoverMonth.set(i)" (blur)="hoverMonth.set(null)">
+                <span class="bar__fill" [style.height.%]="b.pct"></span>
+              </span>
+            }
+          </div>
+          <div class="chart__ticks chart__ticks--even">
+            @for (b of monthBars(); track b.month) { <span>{{ b.label }}</span> }
+          </div>
+        </div>
+
+        <dl class="facts">
+          <div><dt>Payments</dt><dd>{{ s.earnings.payments }} from {{ s.earnings.payingUsers }} people</dd></div>
+          <div><dt>Bought again</dt><dd>{{ s.earnings.repeatBuyers }} people</dd></div>
+        </dl>
+        @if (s.earnings.mode === 'test') {
+          <p class="hint">Test-mode payments are counted too. Switch to live keys before launch.</p>
+        }
+      </section>
+
+      <!-- ── 30-day activity ───────────────────────────────────────────── -->
+      <section class="card panel panel--wide rise" style="--i: 7" aria-labelledby="h-daily">
+        <div class="panel__head">
+          <h2 id="h-daily" class="section-title">Last 30 days</h2>
+          <div class="seg" role="group" aria-label="What the chart shows">
+            @for (k of metricKeys; track k) {
+              <button type="button" [class.is-on]="metric() === k" [attr.aria-pressed]="metric() === k"
+                      (click)="metric.set(k); hoverDay.set(null)">{{ metricLabels[k].button }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="chart">
+          <p class="chart__readout" aria-live="polite"><b>{{ dailyReadout().value | number }}</b> {{ dailyReadout().text }}</p>
+          <div class="chart__plot" (mouseleave)="hoverDay.set(null)">
+            <span class="chart__max">{{ dailyMax() | number }}</span>
+            @for (b of dailyBars(); track b.date; let i = $index) {
+              <span class="bar" tabindex="0" role="img" [attr.aria-label]="b.aria"
+                    [class.is-hover]="hoverDay() === i"
+                    (mouseenter)="hoverDay.set(i)" (focus)="hoverDay.set(i)" (blur)="hoverDay.set(null)">
+                <span class="bar__fill" [style.height.%]="b.pct"></span>
+              </span>
+            }
+          </div>
+          <div class="chart__ticks">
+            @for (t of dailyTicks(); track $index) { <span>{{ t }}</span> }
+          </div>
+        </div>
+
+        <details class="table-view">
+          <summary>Show as a table</summary>
+          <table>
+            <thead><tr><th scope="col">Day</th><th scope="col">Shares</th><th scope="col">Active users</th><th scope="col">Sign-ups</th></tr></thead>
+            <tbody>
+              @for (d of s.daily; track d.date) {
+                <tr><th scope="row">{{ dayLabel(d.date) }}</th><td>{{ d.shares }}</td><td>{{ d.activeUsers }}</td><td>{{ d.signups }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </details>
+      </section>
+
+      <!-- ── How shares are used ───────────────────────────────────────── -->
+      <section class="card panel rise" style="--i: 8" aria-labelledby="h-usage">
+        <h2 id="h-usage" class="section-title">How people use it</h2>
+
+        <div class="mini">
+          <div><span>Shares today</span><b>{{ s.usage.sharesToday }}</b></div>
+          <div><span>This week</span><b>{{ s.usage.shares7d }}</b></div>
+          <div><span>Live now</span><b>{{ s.usage.liveNow }}</b></div>
+        </div>
+
+        <ul class="hbars" aria-label="From share to print">
+          @for (f of funnel(); track f.label) {
+            <li>
+              <span class="hbars__label">{{ f.label }}</span>
+              <span class="hbars__track"><span class="hbars__fill" [style.width.%]="f.pct"></span></span>
+              <span class="hbars__value">{{ f.value | number }} <small>{{ f.pct | number: '1.0-0' }}%</small></span>
+            </li>
+          }
+        </ul>
+
+        <dl class="facts">
+          <div><dt>Times opened by shops</dt><dd>{{ s.usage.totalOpens | number }}</dd></div>
+          <div><dt>Copies printed</dt><dd>{{ s.usage.printedCopies | number }}</dd></div>
+          <div><dt>Links revoked by owner</dt><dd>{{ s.usage.revoked | number }}</dd></div>
+          <div><dt>Links locked (5 wrong passwords)</dt><dd>{{ s.usage.locked | number }}</dd></div>
+        </dl>
+      </section>
+
+      <!-- ── Expiry choices ────────────────────────────────────────────── -->
+      <section class="card panel rise" style="--i: 9" aria-labelledby="h-expiry">
+        <h2 id="h-expiry" class="section-title">Timer people pick <small class="muted">30 days</small></h2>
+        @if (expiryBars().length) {
+          <ul class="hbars">
+            @for (e of expiryBars(); track e.label) {
+              <li>
+                <span class="hbars__label">{{ e.label }}</span>
+                <span class="hbars__track"><span class="hbars__fill" [style.width.%]="e.pct"></span></span>
+                <span class="hbars__value">{{ e.value | number }} <small>{{ e.ofTotal }}%</small></span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="hint">No shares in the last 30 days.</p>
+        }
+      </section>
+    </div>
+  }
+</div>

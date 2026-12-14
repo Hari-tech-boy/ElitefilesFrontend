@@ -7,6 +7,9 @@ export interface User {
   name?: string;
   mobile?: string;
   userplan: string;    // 'FREE' | 'PRO' — same name as the backend user + JWT
+  /** App owner (email in the server's ADMIN_EMAILS): shows the Owner
+   *  dashboard link. Only a hint for the UI; the server checks again. */
+  isAdmin?: boolean;
 }
 
 export interface LoginDto {
@@ -59,5 +62,6 @@ export function toUser(raw: LegacyUser): User {
     name: raw.name ?? undefined,
     mobile: raw.mobile ?? undefined,
     userplan: (raw.userplan ?? raw.Userplan ?? 'FREE').toUpperCase(),
+    isAdmin: raw.isAdmin === true,
   };
 }

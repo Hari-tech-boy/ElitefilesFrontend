@@ -1,0 +1,379 @@
+// ============================================================================
+// EliteFiles | Owner dashboard styles
+// ============================================================================
+// Mobile first (375px). Uses the global design system (.page, .card, .badge,
+// .section-title, .skeleton, .rise). Theme tokens only — no colour literals,
+// so all 4 themes (incl. the light Paper & Ink) work.
+// Charts: one colour per chart (one number per chart), thin bars with a 2px
+// gap, rounded tops on the baseline, recessive lines.
+// ============================================================================
+
+.admin {
+  @media (min-width: 768px) { max-width: 1080px; }
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// ── Title + Refresh ──────────────────────────────────────────────────────────
+.admin-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 20px;
+
+  &__refresh { width: 100%; }
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    &__refresh { width: auto; }
+  }
+}
+
+.admin-error {
+  margin-bottom: 16px;
+  color: var(--color-danger-soft);
+  border-color: rgb(var(--danger-rgb) / 0.45);
+}
+
+// ── Headline tiles (2 columns phone, 4 desktop) ─────────────────────────────
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 118px;
+  padding: 14px;
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
+
+  @media (min-width: 768px) { padding: 18px; }
+
+  &--pro { border-color: rgb(var(--pro-rgb) / 0.4); }
+  &--money { border-color: rgb(var(--success-rgb) / 0.4); }
+
+  &__label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+  &__value {
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.1rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+  &__note {
+    margin-top: auto;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+}
+
+// ── Panels ───────────────────────────────────────────────────────────────────
+.grid {
+  display: grid;
+  gap: 12px;
+
+  @media (min-width: 900px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  .section-title { margin-bottom: 0; }
+
+  &--wide {
+    @media (min-width: 900px) { grid-column: 1 / -1; }
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+}
+
+.muted { font-size: 0.75rem; font-weight: 600; color: var(--color-text-muted); }
+.hint  { font-size: 0.8rem; color: var(--color-text-muted); }
+
+// Three small numbers in a row
+.mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: rgb(var(--fg-rgb) / 0.04);
+    border: 1px solid var(--color-border);
+  }
+  span { font-size: 0.72rem; color: var(--color-text-muted); }
+  b {
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Label / value list
+.facts {
+  display: flex;
+  flex-direction: column;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--color-border);
+  }
+  dt { font-size: 0.85rem; color: var(--color-text-secondary); }
+  dd {
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
+// ── Free vs Pro bar (2 parts, 2px gap between them) ─────────────────────────
+.split {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+
+  &__seg {
+    flex-basis: 0;
+    min-width: 6px;
+    border-radius: 4px;
+    &--free { background: var(--color-accent); }
+    &--pro  { background: var(--color-pro); }
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: -6px;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+
+  li { display: flex; align-items: center; gap: 6px; }
+  b { color: var(--color-text-primary); }
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  &--free { background: var(--color-accent); }
+  &--pro  { background: var(--color-pro); }
+}
+
+// ── Column charts (30 days, 6 months) ────────────────────────────────────────
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__readout {
+    min-height: 1.6em;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    b {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__plot {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    height: 150px;
+    padding-top: 18px; // room for the scale label
+    border-bottom: 1px solid var(--color-border-strong);
+    // faint top line = the scale value
+    background: linear-gradient(var(--color-border), var(--color-border)) 0 18px / 100% 1px no-repeat;
+
+    @media (min-width: 768px) { height: 180px; }
+
+    &--months { gap: 10px; }
+  }
+
+  &__max {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-size: 0.7rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+
+    &--even span { flex: 1; text-align: center; }
+  }
+}
+
+// One bar: the whole column is the hit area, the fill sits on the baseline
+.bar {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  border-radius: 4px 4px 0 0;
+  cursor: default;
+  outline: none;
+
+  &:focus-visible { box-shadow: 0 0 0 2px var(--color-accent-bright); }
+  &.is-hover { background: rgb(var(--fg-rgb) / 0.05); }
+
+  &__fill {
+    width: 100%;
+    min-height: 0;
+    border-radius: 4px 4px 0 0;
+    background: var(--color-accent);
+    transition: opacity var(--transition-fast);
+  }
+  &.is-hover .bar__fill { background: var(--color-accent-bright); }
+
+  &--money .bar__fill { background: var(--color-success); }
+  &--money.is-hover .bar__fill { background: var(--color-success-bright); }
+}
+
+// Chart switch (Shares / Active users / Sign-ups)
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--fg-rgb) / 0.05);
+  border: 1px solid var(--color-border);
+
+  button {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    transition: background var(--transition-fast), color var(--transition-fast);
+
+    &:hover { color: var(--color-text-primary); }
+    &:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 1px; }
+    &.is-on {
+      color: var(--color-on-accent);
+      background: var(--color-accent);
+    }
+  }
+}
+
+// ── Horizontal bars (funnel, timer choices) ─────────────────────────────────
+.hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'label value' 'track track';
+    gap: 4px 12px;
+    align-items: center;
+  }
+
+  &__label { grid-area: label; font-size: 0.85rem; color: var(--color-text-secondary); }
+  &__value {
+    grid-area: value;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    small { font-weight: 600; color: var(--color-text-muted); }
+  }
+  &__track {
+    grid-area: track;
+    height: 10px;
+    border-radius: 4px;
+    background: rgb(var(--fg-rgb) / 0.06);
+    overflow: hidden;
+  }
+  &__fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--color-accent);
+  }
+}
+
+// ── Table view of the 30 days ────────────────────────────────────────────────
+.table-view {
+  font-size: 0.82rem;
+
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    color: var(--color-accent-bright);
+    font-weight: 600;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 6px 8px;
+    text-align: right;
+    border-top: 1px solid var(--color-border);
+  }
+  th:first-child { text-align: left; }
+  thead th { color: var(--color-text-muted); font-weight: 600; border-top: none; }
+  tbody th { font-weight: 600; color: var(--color-text-secondary); }
+}

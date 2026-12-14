@@ -64,6 +64,14 @@ import { AuthService } from '../../core/services/auth.service';
             <div id="account-menu" class="menu pop" role="group" aria-label="Account and theme">
               <p class="menu__email" [title]="email()">{{ email() }}</p>
               <app-theme-picker (closed)="menuOpen.set(false)" />
+              @if (isAdmin()) {
+                <a routerLink="/admin" class="menu__item">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" />
+                  </svg>
+                  Owner dashboard
+                </a>
+              }
               <button type="button" class="menu__logout" (click)="logout()">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" />
@@ -228,6 +236,7 @@ import { AuthService } from '../../core/services/auth.service';
       margin-bottom: 12px;
       border-bottom: 1px solid var(--color-border);
     }
+    .menu__item,
     .menu__logout {
       display: flex;
       align-items: center;
@@ -243,6 +252,9 @@ import { AuthService } from '../../core/services/auth.service';
       transition: background var(--transition-fast), color var(--transition-fast);
       &:hover { background: rgb(var(--fg-rgb) / 0.06); color: var(--color-text-primary); }
     }
+    /* Owner dashboard link (app owner only): no top line of its own,
+       Log out under it keeps its line */
+    .menu__item { border-top: none; }
 
     /* ── phone bottom bar ── */
     .bottom {
@@ -349,6 +361,8 @@ export class AppHeaderComponent {
   }
 
   isPro = computed(() => authUser()?.userplan?.toUpperCase() === 'PRO');
+  /** App owner: the account menu shows "Owner dashboard". */
+  isAdmin = computed(() => authUser()?.isAdmin === true);
   email = computed(() => authUser()?.email ?? '');
   initial = computed(() => (authUser()?.name || authUser()?.email || '?').trim().charAt(0).toUpperCase());
 
